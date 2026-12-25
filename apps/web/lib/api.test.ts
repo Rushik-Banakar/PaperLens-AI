@@ -1,5 +1,14 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { errorMessage, getProfile, isSignedOut, logIn, logOut, updateProfile } from "./api";
+import {
+  errorMessage,
+  getProfile,
+  isSignedOut,
+  listPapers,
+  logIn,
+  logOut,
+  updateProfile,
+  uploadPaper,
+} from "./api";
 
 const PROFILE = { id: "1", email: "a@example.com", display_name: "A", revision: 1 };
 const SIGNED_OUT = { code: "NOT_SIGNED_IN", message: "Please sign in." };
@@ -79,6 +88,24 @@ test("says when the email address is the problem", async () => {
     reply(422, { code: "INVALID_INPUT", message: "Please check the highlighted fields.", details }),
   );
   await expect(logIn({ email: "a@b", password: "x" })).rejects.toThrow("valid email address");
+});
+
+test("sends a PDF as it is, with a safe version of its name", async () => {
+  const file = new File(["%PDF-"], "\u8ad6\u6587 1.pdf");
+  fetchMock.mockResolvedValueOnce(reply(202, { paper: {}, already_existed: false }));
+  await uploadPaper(file);
+  const request = fetchMock.mock.calls[0][1];
+  expect(request?.body).toBe(file);
+  expect(request?.headers).toEqual({
+    "Content-Type": "application/pdf",
+    "X-File-Name": "%E8%AB%96%E6%96%87%201.pdf",
+  });
+});
+
+test("only sends the filters that are used", async () => {
+  fetchMock.mockResolvedValueOnce(reply(200, { items: [], total: 0 }));
+  await listPapers({ search: "a&b", status: "", limit: 20, offset: 0 });
+  expect(calledPaths()).toEqual(["/api/v1/papers?search=a%26b&limit=20"]);
 });
 
 test("never shows internal error text", () => {

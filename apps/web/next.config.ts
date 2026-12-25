@@ -7,6 +7,12 @@ const nextConfig: NextConfig = {
   // Produces a small, self-contained server for the Docker image.
   output: "standalone",
   poweredByHeader: false,
+  experimental: {
+    // Importing from arXiv can take longer than the usual 30 seconds.
+    proxyTimeout: 120_000,
+    // Next.js cuts uploads off after 10 MB. Let ours through: FastAPI checks the real limit.
+    proxyClientMaxBodySize: "30mb",
+  },
   // The browser only talks to this site, so the login cookies stay first-party.
   rewrites: async () => [{ source: "/api/v1/:path*", destination: `${API_URL}/api/v1/:path*` }],
 };

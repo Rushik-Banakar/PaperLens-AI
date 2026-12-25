@@ -1,6 +1,6 @@
 "use client";
 
-import { LayoutDashboard, type LucideIcon, PanelLeft, Settings } from "lucide-react";
+import { LayoutDashboard, Library, type LucideIcon, PanelLeft, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
@@ -11,6 +11,7 @@ import { Logo, PageLoading } from "./ui";
 // Only pages that exist. Each later feature adds its own entry.
 const PAGES: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/library", label: "Research Library", icon: Library },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -27,19 +28,19 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   }, [needsOnboarding, router]);
   if (needsOnboarding) return <PageLoading />;
 
-  const currentPage = PAGES.find((page) => page.href === pathname);
+  const currentPage = PAGES.find((page) => `${pathname}/`.startsWith(`${page.href}/`));
   const links = PAGES.map(({ href, label, icon: Icon }) => (
     <Link
       key={href}
       href={href}
-      aria-current={href === pathname ? "page" : undefined}
+      aria-current={href === currentPage?.href ? "page" : undefined}
       className={`flex items-center gap-3 rounded-md border px-3 py-2 text-sm font-medium transition-colors ${
-        href === pathname
+        href === currentPage?.href
           ? "border-line bg-background text-ink"
           : "border-transparent text-secondary hover:bg-background hover:text-ink"
       }`}
     >
-      <Icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+      <Icon aria-hidden="true" className="hidden size-4 shrink-0 md:block" strokeWidth={1.75} />
       {label}
     </Link>
   ));
@@ -94,7 +95,10 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             <SignOutButton />
           </div>
           {/* Small screens have no sidebar, so the links go here. */}
-          <nav aria-label="Main sections" className="flex gap-1 border-t border-line p-2 md:hidden">
+          <nav
+            aria-label="Main sections"
+            className="flex gap-1 overflow-x-auto whitespace-nowrap border-t border-line p-2 md:hidden"
+          >
             {links}
           </nav>
         </header>
