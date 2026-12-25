@@ -9,6 +9,8 @@ RUN pip install --no-cache-dir uv==0.7.6
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-cache
 
+COPY alembic.ini ./
+COPY migrations ./migrations
 COPY app ./app
 
 # Do not run the server as root.

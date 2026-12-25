@@ -2,7 +2,7 @@
 
 PaperLens AI helps you read AI research papers. It will turn a PDF into a clean article and explain technical terms in the context of that paper.
 
-**Current stage:** project foundation. The web page, backend and database run together. Accounts, upload, reading and AI features are not built yet.
+**Current stage:** accounts. Sign up, sign in and profiles work in the backend; their screens are next. Upload, reading and AI features are not built yet.
 
 ## How it fits together
 
@@ -16,7 +16,7 @@ All three run in Docker. Only the web page and the backend can be reached from y
 
 You need Docker Desktop.
 
-1. Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD`. Use a long random value.
+1. Copy `.env.example` to `.env` and fill in the three secrets. The file shows how to make them.
 2. Start everything:
 
    ```powershell
@@ -35,7 +35,7 @@ docker compose down
 
 ## Run the checks
 
-Backend, from `backend` (needs [uv](https://docs.astral.sh/uv/)):
+Backend, from `backend` (needs [uv](https://docs.astral.sh/uv/), and Docker for a temporary test database):
 
 ```powershell
 uv run pytest

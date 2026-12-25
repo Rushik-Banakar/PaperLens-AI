@@ -2,15 +2,15 @@
 
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings
 from sqlalchemy import URL
 
 
-class Settings(BaseSettings):
+class DatabaseSettings(BaseSettings):
     postgres_host: str = "localhost"
     postgres_port: int = 5432
-    postgres_user: str = "paperlens"
+    postgres_user: str = "app_runtime"
     postgres_password: SecretStr  # No default: a missing password must be an error.
     postgres_db: str = "paperlens"
 
@@ -27,6 +27,23 @@ class Settings(BaseSettings):
         )
 
 
+class AuthSettings(BaseSettings):
+    jwt_secret: SecretStr = Field(min_length=32)
+    # Secure cookies are only sent over HTTPS. Turn this off only for local development.
+    cookie_secure: bool = True
+    # Comma-separated addresses of the web app that may change data.
+    web_origins: str = "http://localhost:3000"
+
+    @property
+    def allowed_origins(self) -> frozenset[str]:
+        return frozenset(o.strip() for o in self.web_origins.split(",") if o.strip())
+
+
 @lru_cache
-def get_settings() -> Settings:
-    return Settings()
+def get_database_settings() -> DatabaseSettings:
+    return DatabaseSettings()
+
+
+@lru_cache
+def get_auth_settings() -> AuthSettings:
+    return AuthSettings()

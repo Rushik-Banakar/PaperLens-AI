@@ -24,22 +24,41 @@ services:
       retries: 12
     mem_limit: 512m
 
+  # Runs once at every start: prepares the API's database user and updates the tables.
+  migrator:
+    build: ./backend
+    command: ["sh", "-c", "python -m app.infrastructure.provision && alembic upgrade head"]
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: ${POSTGRES_USER:-paperlens}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-paperlens}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
+    networks: [internal]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 256m
+
   api:
     <<: *fast-dns
     build: ./backend
     restart: unless-stopped
     environment:
       POSTGRES_HOST: postgres
-      POSTGRES_PORT: "5432"
-      POSTGRES_USER: ${POSTGRES_USER:-paperlens}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
+      POSTGRES_USER: app_runtime
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-paperlens}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      WEB_ORIGINS: http://localhost:${WEB_PORT:-3000},http://127.0.0.1:${WEB_PORT:-3000}
+      # Local development uses http. Set this to "true" when the app runs on https.
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     networks: [internal, edge]
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrator:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=8)"]
       interval: 10s
