@@ -2,15 +2,20 @@
 
 PaperLens AI helps you read AI research papers. It will turn a PDF into a clean article and explain technical terms in the context of that paper.
 
-**Current stage:** accounts. You can sign up, sign in, set up your profile, change settings and delete your account. Upload, reading and AI features are not built yet.
+**Current stage:** upload. You can create an account, add papers (a PDF or an arXiv link), follow their processing and manage your library. Reading and AI features are not built yet.
 
 ## How it fits together
 
 ```text
 Browser -> Next.js (apps/web) -> FastAPI (backend) -> PostgreSQL + pgvector
+                                                           ^
+                                                           |
+                            parser (sealed) <- socket -> worker
 ```
 
-All three run in Docker. Only the web page and the backend can be reached from your computer; the database stays private inside Docker.
+The API saves an uploaded PDF in the database. The worker finds it there, lets the parser read it, and saves the article. A PDF from the internet can be malicious, so the parser has no network and no passwords.
+
+Everything runs in Docker. Only the web page and the backend can be reached from your computer; the database stays private inside Docker.
 
 ## Run it
 
@@ -22,6 +27,8 @@ You need Docker Desktop.
    ```powershell
    docker compose up -d --build --wait
    ```
+
+   The first build downloads the PDF reading models and takes a while. The parser uses up to 3 GB of memory.
 
 3. Open the web page at `http://localhost:<WEB_PORT>` and the API docs at `http://localhost:<API_PORT>/docs`, using the ports in your `.env`. The page `/status` shows whether the backend and database are working.
 
@@ -42,6 +49,13 @@ uv run pytest
 uv run ruff check .
 ```
 
+PDF parser, from the project folder:
+
+```powershell
+docker build -t paperlens-app-parser ./parser
+docker run --rm --network none paperlens-app-parser pytest -p no:cacheprovider
+```
+
 Frontend, from `apps/web` (needs Node.js 24):
 
 ```powershell
@@ -55,5 +69,6 @@ npm run typecheck
 | Folder | Contents |
 |---|---|
 | `apps/web` | Next.js frontend |
-| `backend` | FastAPI backend and its tests |
+| `backend` | FastAPI backend, the worker, and their tests |
+| `parser` | Reads PDFs in a sealed container |
 | `docs` | Product, design and technical documents |

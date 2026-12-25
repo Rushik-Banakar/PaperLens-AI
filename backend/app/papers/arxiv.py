@@ -1,0 +1,97 @@
+"""Download a paper and its details from arXiv.
+
+The user's text is never used as an address. We only take the paper ID out of it and
+build the address ourselves, so nobody can make the server open other websites.
+"""
+
+import re
+import time
+from dataclasses import dataclass
+from urllib.parse import urljoin, urlsplit
+from xml.etree import ElementTree
+
+import httpx2
+
+from app.core.errors import AppError
+
+MAX_BYTES = 25 * 1024 * 1024
+MAX_SECONDS = 45
+ALLOWED_HOSTS = {"arxiv.org", "www.arxiv.org", "export.arxiv.org"}
+
+# New IDs look like 1706.03762v7, old ones like cs/0112017 or math.GT/0309136.
+PAPER_ID = r"(?P<id>\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?/\d{7})(?P<version>v\d{1,3})?"
+LINK = re.compile(
+    rf"(?:https?://)?(?:www\.|export\.)?arxiv\.org/(?:abs|pdf|html)/{PAPER_ID}(?:\.pdf)?/?"
+    r"(?:[?#].*)?"
+)
+PLAIN = re.compile(rf"(?:arxiv:\s*)?{PAPER_ID}", re.IGNORECASE)
+ATOM = "{http://www.w3.org/2005/Atom}"
+
+
+@dataclass(frozen=True)
+class ArxivPaper:
+    arxiv_id: str
+    pdf: bytes
+    title: str | None
+    authors: list[str]
+
+
+def read_arxiv_id(text: str) -> str:
+    match = LINK.fullmatch(text.strip()) or PLAIN.fullmatch(text.strip())
+    if match is None:
+        raise AppError(422, "INVALID_ARXIV", "Enter an arXiv link or ID, for example 1706.03762.")
+    return match["id"] + (match["version"] or "").lower()
+
+
+def download(arxiv_id: str) -> ArxivPaper:
+    try:
+        with httpx2.Client(timeout=15, headers={"User-Agent": "PaperLensAI/0.1"}) as client:
+            pdf = _get(client, f"https://arxiv.org/pdf/{arxiv_id}")
+            title, authors = _get_details(client, arxiv_id)
+    except httpx2.HTTPError:
+        raise _unavailable() from None
+    return ArxivPaper(arxiv_id, pdf, title, authors)
+
+
+def _get(client: httpx2.Client, url: str) -> bytes:
+    deadline = time.monotonic() + MAX_SECONDS
+    for _ in range(4):
+        address = urlsplit(url)
+        if address.scheme != "https" or address.hostname not in ALLOWED_HOSTS or address.port:
+            raise _unavailable()
+        # Follow redirects ourselves, to check every address before opening it.
+        with client.stream("GET", url, follow_redirects=False) as response:
+            if response.is_redirect:
+                url = urljoin(url, response.headers["location"])
+                continue
+            if response.status_code == 404:
+                raise AppError(404, "ARXIV_NOT_FOUND", "arXiv has no paper with this ID.")
+            if response.status_code != 200:
+                raise _unavailable()
+            content = bytearray()
+            for chunk in response.iter_bytes():
+                content += chunk
+                if len(content) > MAX_BYTES:
+                    raise AppError(413, "FILE_TOO_LARGE", "This PDF is larger than 25 MB.")
+                if time.monotonic() > deadline:
+                    raise _unavailable()
+            return bytes(content)
+    raise _unavailable()
+
+
+def _get_details(client: httpx2.Client, arxiv_id: str) -> tuple[str | None, list[str]]:
+    """The title and authors are nice to have, so a problem here does not stop the import."""
+    try:
+        feed = _get(client, f"https://export.arxiv.org/api/query?id_list={arxiv_id}")
+        entry = ElementTree.fromstring(feed).find(f"{ATOM}entry")
+        title = " ".join(entry.findtext(f"{ATOM}title").split())
+        names = [name.text.strip() for name in entry.iterfind(f"{ATOM}author/{ATOM}name")]
+    except (AppError, httpx2.HTTPError, ElementTree.ParseError, AttributeError):
+        return None, []
+    return title or None, names
+
+
+def _unavailable() -> AppError:
+    return AppError(
+        503, "ARXIV_UNAVAILABLE", "The paper could not be downloaded from arXiv. Try again soon."
+    )

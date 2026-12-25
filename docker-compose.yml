@@ -66,6 +66,44 @@ services:
       retries: 6
     mem_limit: 512m
 
+  # Reads uploaded PDFs. A PDF can be malicious, so this container has no network, no
+  # passwords and a read-only disk. The worker talks to it through a socket file.
+  parser:
+    build: ./parser
+    restart: unless-stopped
+    network_mode: none
+    read_only: true
+    tmpfs: ["/tmp:size=512m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    cpus: 6
+    volumes:
+      - parser_socket:/run/parser
+    mem_limit: 3g
+    memswap_limit: 3g
+
+  # Takes waiting papers from the database and has them read by the parser.
+  worker:
+    <<: *fast-dns
+    build: ./backend
+    command: ["python", "-m", "app.papers.worker"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: app_runtime
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-paperlens}
+    volumes:
+      - parser_socket:/run/parser:ro
+    networks: [internal]
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+      parser:
+        condition: service_started
+    mem_limit: 1g
+
   web:
     <<: *fast-dns
     build:
@@ -91,3 +129,4 @@ networks:
 
 volumes:
   postgres_data:
+  parser_socket:

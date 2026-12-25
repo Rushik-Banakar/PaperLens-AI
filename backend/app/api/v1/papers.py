@@ -1,0 +1,106 @@
+"""The user's library: add papers, follow their processing, open and delete them."""
+
+from typing import Annotated
+from urllib.parse import quote, unquote
+from uuid import UUID
+
+from fastapi import APIRouter, Header, Query, Request, Response, status
+from fastapi.concurrency import run_in_threadpool
+
+from app.api.dependencies import SignedInUser
+from app.core.errors import AppError
+from app.papers import service
+from app.papers.schemas import (
+    AddedPaperResponse,
+    ImportRequest,
+    PaperListResponse,
+    PaperResponse,
+    Status,
+)
+
+router = APIRouter(prefix="/papers", tags=["papers"])
+
+
+@router.post(
+    "",
+    status_code=status.HTTP_202_ACCEPTED,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}},
+        }
+    },
+)
+async def upload_paper(
+    user: SignedInUser,
+    request: Request,
+    file_name: Annotated[str, Header(alias="X-File-Name", max_length=2000)] = "paper.pdf",
+) -> AddedPaperResponse:
+    """The body is the PDF itself. X-File-Name is URL-encoded, so any language works."""
+    pdf = await _read_limited(request, service.MAX_BYTES)
+    paper, existed = await run_in_threadpool(
+        service.add_upload, user.id, pdf, unquote(file_name, errors="replace")
+    )
+    return AddedPaperResponse(paper=PaperResponse.from_paper(paper), already_existed=existed)
+
+
+@router.post("/import", status_code=status.HTTP_202_ACCEPTED)
+def import_paper(user: SignedInUser, request: ImportRequest) -> AddedPaperResponse:
+    paper, existed = service.import_from_arxiv(user.id, request.arxiv)
+    return AddedPaperResponse(paper=PaperResponse.from_paper(paper), already_existed=existed)
+
+
+@router.get("")
+def list_papers(
+    user: SignedInUser,
+    search: Annotated[str, Query(max_length=200)] = "",
+    status: Status | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0, le=10_000)] = 0,
+) -> PaperListResponse:
+    papers, total = service.list_papers(user.id, search.strip(), status, limit, offset)
+    return PaperListResponse(items=[PaperResponse.from_paper(p) for p in papers], total=total)
+
+
+@router.get("/{paper_id}")
+def get_paper(user: SignedInUser, paper_id: UUID) -> PaperResponse:
+    return PaperResponse.from_paper(service.get_paper(user.id, paper_id))
+
+
+@router.get("/{paper_id}/pdf", response_class=Response)
+def get_pdf(user: SignedInUser, paper_id: UUID) -> Response:
+    paper = service.get_paper(user.id, paper_id)
+    return Response(
+        service.get_pdf(user.id, paper_id),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f"inline; filename*=UTF-8''{quote(paper.file_name, safe='')}",
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+@router.post("/{paper_id}/cancel")
+def cancel(user: SignedInUser, paper_id: UUID) -> PaperResponse:
+    return PaperResponse.from_paper(service.cancel(user.id, paper_id))
+
+
+@router.post("/{paper_id}/retry", status_code=status.HTTP_202_ACCEPTED)
+def retry(user: SignedInUser, paper_id: UUID) -> PaperResponse:
+    return PaperResponse.from_paper(service.retry(user.id, paper_id))
+
+
+@router.delete("/{paper_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_paper(user: SignedInUser, paper_id: UUID) -> None:
+    service.delete_paper(user.id, paper_id)
+
+
+async def _read_limited(request: Request, limit: int) -> bytes:
+    """Stop reading as soon as the file is too large, instead of storing all of it first."""
+    content = bytearray()
+    async for chunk in request.stream():
+        content += chunk
+        if len(content) > limit:
+            raise AppError(413, "FILE_TOO_LARGE", "This PDF is larger than 25 MB.")
+    return bytes(content)
