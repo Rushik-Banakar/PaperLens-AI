@@ -2,7 +2,7 @@
 
 PaperLens AI helps you read AI research papers. It will turn a PDF into a clean article and explain technical terms in the context of that paper.
 
-**Current stage:** accounts. Sign up, sign in and profiles work in the backend; their screens are next. Upload, reading and AI features are not built yet.
+**Current stage:** accounts. You can sign up, sign in, set up your profile, change settings and delete your account. Upload, reading and AI features are not built yet.
 
 ## How it fits together
 
@@ -23,7 +23,7 @@ You need Docker Desktop.
    docker compose up -d --build --wait
    ```
 
-3. Open the web page at `http://localhost:<WEB_PORT>` and the API docs at `http://localhost:<API_PORT>/docs`, using the ports in your `.env`.
+3. Open the web page at `http://localhost:<WEB_PORT>` and the API docs at `http://localhost:<API_PORT>/docs`, using the ports in your `.env`. The page `/status` shows whether the backend and database are working.
 
 Stop it, keeping your data:
 

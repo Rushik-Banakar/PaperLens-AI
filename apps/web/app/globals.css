@@ -7,14 +7,59 @@
   --color-ink: #1f2937;
   --color-secondary: #64748b;
   --color-accent: #475569;
+  --color-accent-hover: #3a485b;
   --color-line: #e2e8f0;
+  --color-line-strong: #c4c6cd;
   --color-highlight: #e8eef5;
   --color-success: #367a5d;
+  --color-success-soft: #ebf5f0;
   --color-error: #b45353;
+  --color-error-soft: #ffedeb;
+  --color-error-ink: #5f1318;
+
+  --text-display: 36px;
+  --text-display--line-height: 44px;
+  --text-display--letter-spacing: -0.5px;
+  --text-display--font-weight: 600;
+  --text-headline: 24px;
+  --text-headline--line-height: 32px;
+  --text-headline--letter-spacing: -0.25px;
+  --text-headline--font-weight: 600;
+  --text-title: 16px;
+  --text-title--line-height: 24px;
+  --text-title--letter-spacing: -0.1px;
+  --text-title--font-weight: 600;
+  --text-body: 14px;
+  --text-body--line-height: 22px;
+  --text-small: 13px;
+  --text-small--line-height: 20px;
+  --text-label: 12px;
+  --text-label--line-height: 16px;
+  --text-label--letter-spacing: 0.1px;
+  --text-label--font-weight: 500;
 }
 
 /* "inline" is needed because these fonts are defined in layout.tsx. */
 @theme inline {
   --font-sans: var(--font-inter);
   --font-serif: var(--font-source-serif);
+  --font-mono: var(--font-source-code);
+}
+
+@layer base {
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition-duration: 0s !important;
+      animation-duration: 0s !important;
+    }
+  }
 }
