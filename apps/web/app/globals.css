@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+/* Design tokens from docs/STITCH_DESIGN_MAPPING.md */
+@theme {
+  --color-background: #f8f9fb;
+  --color-surface: #ffffff;
+  --color-ink: #1f2937;
+  --color-secondary: #64748b;
+  --color-accent: #475569;
+  --color-line: #e2e8f0;
+  --color-highlight: #e8eef5;
+  --color-success: #367a5d;
+  --color-error: #b45353;
+}
+
+/* "inline" is needed because these fonts are defined in layout.tsx. */
+@theme inline {
+  --font-sans: var(--font-inter);
+  --font-serif: var(--font-source-serif);
+}
