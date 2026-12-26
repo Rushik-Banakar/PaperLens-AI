@@ -11,7 +11,6 @@ from app.accounts.service import get_level
 from app.ai import gateway
 from app.chat.prompt import READERS
 from app.concepts.passages import Passage
-from app.concepts.terms import without_references
 from app.core.errors import AppError
 from app.equations import prompt
 from app.equations.calculator import CalculationError, calculate
@@ -26,21 +25,17 @@ from app.equations.schemas import (
     Explanation,
     Number,
     PartName,
-    Place,
     Symbol,
 )
 from app.infrastructure.database import owner_session
 from app.papers.models import Block, Paper
 from app.papers.service import get_article, get_picture
-from app.search.indexer import VERSION as INDEX_VERSION
-from app.search.service import find
+from app.search.context import as_json, find_context, find_sections, place_of
 
 TIMEOUT = 30
+PATIENCE = 45  # Seconds to wait for the model that can see, when its free quota is used up.
 MAX_TOKENS = 2500  # An explanation is longer than other answers.
 NEAR = 4  # Blocks before and after the equation. They usually explain its symbols.
-PASSAGE_LENGTH = 1000
-MAX_CHARACTERS = 8_000
-READABLE = ("paragraph", "list_item", "footnote", "equation")
 
 
 def get_parts(user_id: UUID, paper_id: UUID, position: int) -> list[EquationPart]:
@@ -63,7 +58,8 @@ def write(
         if saved and (not replace or before is None or saved.created_at != before.created_at):
             return saved
         gateway.check_allowed(user_id)
-        passages = _find_passages(user_id, paper, blocks, equation)
+        query = f"{find_sections(blocks)[position]}: where {equation.text[:300]}"
+        passages = find_context(user_id, paper, blocks, equation, query, NEAR)
         if part == "explanation":
             content, model = _explain(user_id, paper, equation, passages)
         else:
@@ -101,7 +97,7 @@ def _explain(
     except AppError:
         picture = None
     reader = READERS[get_level(user_id)]
-    content = prompt.content(paper.title, passages, raw_text=equation.text[:2000])
+    content = as_json(paper.title, passages, raw_text=equation.text[:2000])
 
     def instructions(has_picture: bool) -> str:
         return prompt.explain_instructions(reader, has_picture)
@@ -114,7 +110,7 @@ def _explain(
         prompt.ExplanationAnswer,
         timeout=TIMEOUT,
         max_tokens=MAX_TOKENS,
-        picture=picture and gateway.Picture(picture, instructions(True)),
+        picture=picture and gateway.Picture(picture, instructions(True), PATIENCE),
     )
     explanation = Explanation(
         latex=answer.latex,
@@ -140,13 +136,13 @@ def _derive(
         user_id,
         "derivation",
         prompt.DERIVE.format(reader=READERS[get_level(user_id)]),
-        prompt.content(paper.title, passages, equation=latex),
+        as_json(paper.title, passages, equation=latex),
         prompt.DerivationAnswer,
         timeout=TIMEOUT,
         max_tokens=MAX_TOKENS,
     )
     steps = [
-        DerivationStep(latex=step.latex, reason=step.reason, place=_place_of(step.source, passages))
+        DerivationStep(latex=step.latex, reason=step.reason, place=place_of(step.source, passages))
         for step in answer.steps[:8]
         if step.latex
     ]
@@ -172,7 +168,7 @@ def _make_example(
             user_id,
             "example",
             prompt.EXAMPLE.format(reader=READERS[get_level(user_id)]),
-            prompt.content(paper.title, passages, equation=latex, **problem),
+            as_json(paper.title, passages, equation=latex, **problem),
             prompt.ExampleAnswer,
             timeout=TIMEOUT,
             max_tokens=MAX_TOKENS,
@@ -230,7 +226,7 @@ def _check_symbols(answer: prompt.ExplanationAnswer, passages: list[Passage]) ->
         key = _letters(item.latex)
         if not key or not item.meaning or (equation and key not in equation):
             continue
-        place = _place_of(item.source, passages)
+        place = place_of(item.source, passages)
         text = passages[item.source - 1].text if place else ""
         numbers = re.findall(r"\d+(?:\.\d+)?", item.value)
         is_new = item.value != item.latex  # Not "10000 = 10000".
@@ -266,46 +262,6 @@ def _letters(latex: str) -> str:
         r"\\(?:left|right|big|Big|quad|qquad|limits|displaystyle)\b|\\[,;:! ]", "", latex
     )
     return re.sub(r"[\s{}\\*]", "", latex)
-
-
-# --- Passages
-
-
-def _find_passages(
-    user_id: UUID, paper: Paper, blocks: list[Block], equation: Block
-) -> list[Passage]:
-    """The text around the equation, and other places that may explain its symbols."""
-    sections, section = {}, ""
-    for block in blocks:
-        if block.kind == "heading":
-            section = block.text[:200]
-        sections[block.position] = section
-    readable = [b for b in without_references(blocks) if b.kind in READABLE and b.text]
-    before = [b for b in readable if b.position < equation.position][-NEAR:]
-    after = [b for b in readable if b.position > equation.position][:NEAR]
-    passages = [
-        Passage(b.position, b.page, sections[b.position], b.text[:PASSAGE_LENGTH])
-        for b in [*before, *after]
-    ]
-    if paper.indexed_version == INDEX_VERSION:
-        near = {passage.position for passage in passages} | {equation.position}
-        query = f"{sections[equation.position]}: where {equation.text[:300]}"
-        for hit in find(user_id, [paper.id], query, 6):
-            if not near & set(range(hit.position, hit.last_position + 1)):
-                passages.append(Passage(hit.position, hit.page, hit.section, hit.text[:1500]))
-    chosen, size = [], 0
-    for passage in passages:
-        if size + len(passage.text) <= MAX_CHARACTERS:
-            chosen.append(passage)
-            size += len(passage.text)
-    return sorted(chosen, key=lambda passage: passage.position)
-
-
-def _place_of(number: int | None, passages: list[Passage]) -> Place | None:
-    if number is None or not 1 <= number <= len(passages):
-        return None
-    passage = passages[number - 1]
-    return Place(section=passage.section, page=passage.page, position=passage.position)
 
 
 # --- Saving

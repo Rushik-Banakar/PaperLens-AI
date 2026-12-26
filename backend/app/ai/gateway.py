@@ -54,6 +54,8 @@ MODELS = (
     Model("openai/gpt-oss-20b", {"reasoning_effort": "low"}),
 )
 
+# Groq answers with status 400 if the model's JSON is broken.
+BROKEN_JSON = ("http_400", "invalid_answer")
 _paused_until: dict[str, float] = {}  # Models whose free quota is used up for now.
 
 
@@ -63,6 +65,9 @@ class Picture:
 
     png: bytes
     instructions: str
+    # The other models cannot help much with a picture, so it can be worth waiting this many
+    # seconds until the free quota of one that can see is available again.
+    patience: float = 0
 
 
 class _CallFailed(Exception):
@@ -97,13 +102,15 @@ def ask(
         request["response_format"] = {"type": "json_object"}
         with new_client() as client:
             response = client.post(URL, json=request, headers=_headers(), timeout=timeout)
-        _check_status(model, response)
-        body = response.json()
-        usage.update(body.get("usage") or {})
-        text = body["choices"][0]["message"]["content"]
+        text = _rejected_answer(response)
+        if text is None:
+            _check_status(model, response)
+            body = response.json()
+            usage.update(body.get("usage") or {})
+            text = body["choices"][0]["message"]["content"]
         return answer_type.model_validate_json(repair_backslashes(text))
 
-    return _try_models(user_id, task, call)
+    return _try_models(user_id, task, call, patience=picture.patience if picture else 0)
 
 
 def write(
@@ -208,30 +215,40 @@ def _try_models(
     task: str,
     call: Callable[[Model, dict[str, int]], Result],
     may_try_next: Callable[[], bool] = lambda: True,
+    patience: float = 0,
 ) -> tuple[Result, str]:
     check_allowed(user_id)
+    is_patient = patience > 0
     for model in MODELS:
-        if _paused_until.get(model.name, 0) > time.monotonic():
-            continue
-        _check_daily_limit(user_id)
-        started = time.monotonic()
-        usage: dict[str, int] = {}
-        outcome = "ok"
-        try:
-            return call(model, usage), model.name
-        except _CallFailed as failure:
-            outcome = failure.outcome
-        except httpx2.TimeoutException:
-            outcome = "timeout"
-        except httpx2.HTTPError:
-            outcome = "connection"
-        except (ValidationError, ValueError, LookupError, TypeError, AttributeError):
-            outcome = "invalid_answer"
-        finally:
-            _record(user_id, task, model.name, outcome, usage, time.monotonic() - started)
-        logger.warning("AI call to %s failed: %s", model.name, outcome)
-        if not may_try_next():
-            break
+        for _ in range(3):  # Again only after waiting, or if a patient caller got broken JSON.
+            wait = _paused_until.get(model.name, 0) - time.monotonic()
+            if wait > 0:
+                if not model.can_see or wait > patience:
+                    break
+                patience -= wait
+                time.sleep(wait)
+            _check_daily_limit(user_id)
+            started = time.monotonic()
+            usage: dict[str, int] = {}
+            outcome = "ok"
+            try:
+                return call(model, usage), model.name
+            except _CallFailed as failure:
+                outcome = failure.outcome
+            except httpx2.TimeoutException:
+                outcome = "timeout"
+            except httpx2.HTTPError:
+                outcome = "connection"
+            except (ValidationError, ValueError, LookupError, TypeError, AttributeError):
+                outcome = "invalid_answer"
+            finally:
+                _record(user_id, task, model.name, outcome, usage, time.monotonic() - started)
+            logger.warning("AI call to %s failed: %s", model.name, outcome)
+            if not may_try_next():
+                raise _unavailable()
+            may_repeat = is_patient and model.can_see and outcome in BROKEN_JSON
+            if outcome != "quota" and not may_repeat:
+                break
     raise _unavailable()
 
 
@@ -250,6 +267,21 @@ def _request(model: Model, instructions: str, content: str | list[dict]) -> dict
 
 def _headers() -> dict[str, str]:
     return {"Authorization": f"Bearer {get_ai_settings().groq_api_key.get_secret_value()}"}
+
+
+def _rejected_answer(response: httpx2.Response) -> str | None:
+    """Groq refuses an answer with broken JSON, but sends it along. Often only a bracket at the
+    start or end is missing, and then the answer is still good.
+    """
+    if response.status_code != 400:
+        return None
+    try:
+        text = response.json()["error"]["failed_generation"].strip()
+    except (ValueError, LookupError, TypeError, AttributeError):
+        return None
+    if text.startswith('"'):
+        text = "{" + text
+    return text if text.endswith("}") else text + "}"
 
 
 def _check_status(model: Model, response: httpx2.Response) -> None:

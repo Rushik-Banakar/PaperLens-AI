@@ -1,15 +1,13 @@
 """What we ask the AI model about an equation, and the form its answers must have."""
 
-import json
 import re
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import AfterValidator, BeforeValidator, Field
 
-from app.concepts.passages import Passage
+from app.ai.answers import Answer, Short, Text, to_text
 from app.equations.calculator import FUNCTIONS
 from app.equations.schemas import Number
-from app.search.passages import for_prompt
 
 VERSION = 1  # Increase this after changing the prompts. Saved parts are then "outdated".
 
@@ -113,25 +111,6 @@ use a tiny version of it with a few numbers.
 )
 
 
-def _shorten(limit: int) -> AfterValidator:
-    def run(text: str) -> str:
-        text = " ".join(text.split())
-        return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "…"
-
-    return AfterValidator(run)
-
-
-def _to_text(value: object) -> object:
-    """Models write null for "nothing", and 64 instead of "64"."""
-    if value is None:
-        return ""
-    return str(value) if isinstance(value, int | float) else value
-
-
-Text = Annotated[str, BeforeValidator(_to_text), _shorten(1200)]
-Short = Annotated[str, BeforeValidator(_to_text), _shorten(120)]
-
-
 def clean_latex(latex: str) -> str:
     """Without the signs around it, and without commands that only make sense in a paper."""
     latex = " ".join(latex.split())
@@ -147,11 +126,7 @@ def _check_latex(latex: str) -> str:
     return latex
 
 
-Latex = Annotated[str, BeforeValidator(_to_text), AfterValidator(_check_latex)]
-
-
-class Answer(BaseModel):
-    model_config = ConfigDict(extra="ignore")
+Latex = Annotated[str, BeforeValidator(to_text), AfterValidator(_check_latex)]
 
 
 class SymbolAnswer(Answer):
@@ -170,7 +145,7 @@ class StepAnswer(Answer):
 class ExplanationAnswer(Answer):
     latex: Latex = ""
     unreadable: Text = ""
-    summary: Annotated[str, Field(min_length=10), _shorten(1200)]
+    summary: Annotated[Text, Field(min_length=10)]
     simple: Text = ""
     intuition: Text = ""
     symbols: list[SymbolAnswer] = []
@@ -212,12 +187,3 @@ class ExampleAnswer(Answer):
 
 def explain_instructions(reader: str, has_picture: bool) -> str:
     return EXPLAIN.format(reader=reader, source=FROM_PICTURE if has_picture else FROM_TEXT)
-
-
-def content(title: str, passages: list[Passage], **more) -> str:
-    numbered = [
-        {"number": number, "section": passage.section, "text": for_prompt(passage.text)}
-        for number, passage in enumerate(passages, start=1)
-    ]
-    data = {"paper": title[:300], "passages": numbered} | more
-    return json.dumps(data, ensure_ascii=False)

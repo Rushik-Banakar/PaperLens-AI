@@ -2,7 +2,7 @@
 
 PaperLens AI helps you read AI research papers. It turns a PDF into a clean article, explains technical terms in the context of that paper, answers questions about it and summarizes it.
 
-**Current stage:** all six features of version 1 are built: accounts, adding papers (a PDF or an arXiv link), reading and notes, AI explanations of technical terms, chat with sources, and summaries. From version 2, the equation explorer is built.
+**Current stage:** all six features of version 1 are built: accounts, adding papers (a PDF or an arXiv link), reading and notes, AI explanations of technical terms, chat with sources, and summaries. From version 2, the equation explorer and the figure and table explorer are built.
 
 ## How it fits together
 
@@ -28,6 +28,8 @@ search -> weak result? rephrase and search once more
 The search uses two small models that run on your own CPU. Only the question, short parts of the conversation and the best passages go to Groq. arXiv only gets technical terms, never the question.
 
 The equation explorer sends the picture of an equation to a model that can see, because the text of a formula in a PDF is usually scrambled. For the worked example, the model only chooses small numbers and formulas. Our own calculator (`backend/app/equations/calculator.py`) computes the results. It knows a short list of operations and never runs the formulas as code.
+
+The figure explorer sends the picture of a figure or table together with the paragraphs that mention it. Our own code then compares the numbers in the answer with the text of the paper and marks the ones it cannot find there. If the model that can see is not available, a second model answers from the text only, and the page says so.
 
 Everything runs in Docker. Only the web page and the backend can be reached from your computer; the database stays private inside Docker.
 

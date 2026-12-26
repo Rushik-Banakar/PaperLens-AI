@@ -214,6 +214,55 @@ export type EquationPart = Written &
   );
 export type EquationPartName = EquationPart["part"];
 
+export type Figure = {
+  position: number;
+  kind: "figure" | "table";
+  /** "Figure 2", or empty if the paper gives it no number. */
+  label: string;
+  /** 1, 2, ... if several pictures share one caption. */
+  part: number;
+  caption: string;
+  section: string;
+  page: number;
+  text: string;
+  picture: { width: number; height: number } | null;
+};
+export type PaperFigures = { title: string; arxiv_id: string | null; figures: Figure[] };
+export type FigureAnalysis = {
+  kind: "diagram" | "chart" | "table" | "image";
+  /** False if the AI only had the caption and the text. */
+  from_picture: boolean;
+  overview: string;
+  purpose: string;
+  how_to_read: string;
+  unreadable: string;
+  parts: { name: string; role: string; place: EquationPlace | null }[];
+  /** Confirmed: all its numbers are also in the text of the paper. Null without numbers. */
+  findings: { text: string; is_confirmed: boolean | null }[];
+  concepts: string[];
+};
+export type FigureQuestion = {
+  id: string;
+  question: string;
+  answer: {
+    text: string;
+    from_picture: boolean;
+    is_confirmed: boolean | null;
+    places: EquationPlace[];
+  };
+  model: string;
+  created_at: string;
+};
+type FigureAnalysisPart = Written & {
+  content: FigureAnalysis;
+  equations: (EquationPlace & { number: string })[];
+};
+export type FigureContent = {
+  mentions: (EquationPlace & { text: string })[];
+  analysis: FigureAnalysisPart | null;
+  questions: FigureQuestion[];
+};
+
 export type PaperList = { items: Paper[]; total: number };
 export type AddedPaper = { paper: Paper; already_existed: boolean };
 
@@ -410,6 +459,25 @@ export function calculateExample(
 ) {
   const path = `/papers/${paperId}/equations/${position}/calculate`;
   return sendSignedIn<ExampleStep[]>("POST", path, { inputs });
+}
+
+export function getFigures(paperId: string) {
+  return sendSignedIn<PaperFigures>("GET", `/papers/${encodeURIComponent(paperId)}/figures`);
+}
+
+/** What the paper says about a figure, and what the AI has already written. */
+export function getFigure(paperId: string, position: number) {
+  return sendSignedIn<FigureContent>("GET", `/papers/${paperId}/figures/${position}`);
+}
+
+export function analyzeFigure(paperId: string, position: number, replace: boolean) {
+  const path = `/papers/${paperId}/figures/${position}`;
+  return sendSignedIn<FigureAnalysisPart>("POST", path, { replace });
+}
+
+export function askAboutFigure(paperId: string, position: number, question: string) {
+  const path = `/papers/${paperId}/figures/${position}/questions`;
+  return sendSignedIn<FigureQuestion>("POST", path, { question });
 }
 
 /** Leaves out empty options. */

@@ -1,12 +1,14 @@
 "use client";
 
-import { Bookmark, Sigma } from "lucide-react";
-import { useState } from "react";
+import { Bookmark, ScanEye, Sigma } from "lucide-react";
+import Link from "next/link";
+import { PaperPicture } from "@/components/paper-picture";
 import { PdfLink } from "@/components/pdf-link";
 import { buttonClass } from "@/components/ui";
-import { type ArticleBlock, getProfile, type Note, type TermMark } from "@/lib/api";
+import type { ArticleBlock, Note, TermMark } from "@/lib/api";
 import { groupLists, type Mark, markText, parseTable, type Place } from "@/lib/article";
 import { equationName } from "@/lib/equations";
+import { figureHash } from "@/lib/figures";
 
 export const blockId = (position: number) => `block-${position}`;
 
@@ -108,7 +110,7 @@ export function ArticleBody(props: ArticleBodyProps) {
             );
           case "table":
           case "figure":
-            return <Figure key={block.position} block={block} paperId={paperId} />;
+            return <Figure key={block.position} block={block} paperId={paperId} hasExplorer />;
           case "code":
             return (
               <pre
@@ -253,7 +255,14 @@ function Equation({ block, paperId, isOpen, onExplain }: EquationProps) {
   );
 }
 
-function Figure({ block, paperId }: { block: ArticleBlock; paperId: string }) {
+type FigureProps = {
+  block: ArticleBlock;
+  paperId: string;
+  /** False for pictures from the title page, such as logos. */
+  hasExplorer?: boolean;
+};
+
+function Figure({ block, paperId, hasExplorer = false }: FigureProps) {
   const rows = block.kind === "table" ? parseTable(block.text) : [];
   const isTable = rows.length > 0;
   return (
@@ -284,6 +293,15 @@ function Figure({ block, paperId }: { block: ArticleBlock; paperId: string }) {
             >
               Page {block.page}
             </PdfLink>
+            {hasExplorer && (block.picture || block.text) && (
+              <Link
+                href={`/library/${paperId}/figures${figureHash(block.position)}`}
+                className="inline-flex items-center gap-1.5 hover:text-ink hover:underline"
+              >
+                <ScanEye aria-hidden="true" className="size-4" strokeWidth={1.75} />
+                Open in Figure Explorer
+              </Link>
+            )}
           </span>
         </figcaption>
       )}
@@ -306,27 +324,14 @@ type PictureProps = {
 };
 
 function Picture({ block, paperId, size }: PictureProps) {
-  const [attempt, setAttempt] = useState(0);
-
-  async function retry() {
-    if (attempt > 0) return;
-    // Pictures cannot renew an expired session themselves, so do it here and load again.
-    await getProfile().catch(() => {});
-    setAttempt(1);
-  }
-
   return (
-    <img
-      src={`/api/v1/papers/${paperId}/pictures/${block.position}${attempt ? "?again" : ""}`}
+    <PaperPicture
+      paperId={paperId}
+      position={block.position}
       alt={block.caption || block.text || `Figure on page ${block.page}`}
-      width={size.width}
-      height={size.height}
-      loading="lazy"
-      onError={retry}
-      // The pictures have 200 dots per inch. This shows them slightly larger than on paper.
-      style={{ width: size.width * 0.6 }}
+      size={size}
       // On phones a table keeps its size and scrolls, because small numbers are unreadable.
-      className={`mx-auto h-auto ${block.kind === "table" ? "max-w-none sm:max-w-full" : "max-w-full"}`}
+      className={`mx-auto ${block.kind === "table" ? "max-w-none sm:max-w-full" : "max-w-full"}`}
     />
   );
 }

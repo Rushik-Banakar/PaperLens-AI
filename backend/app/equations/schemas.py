@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.search.context import Place
+
 PartName = Literal["explanation", "derivation", "example"]
 Number = float | list[float] | list[list[float]]
 
@@ -20,14 +22,6 @@ class CalculateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     inputs: dict[str, Number] = Field(max_length=10)
-
-
-class Place(BaseModel):
-    """Where the paper says something."""
-
-    section: str
-    page: int
-    position: int
 
 
 class Symbol(BaseModel):

@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.concepts.models import Explanation
 from app.equations.models import EquationPart
+from app.figures.models import FigureAnalysis, FigureQuestion
 from app.infrastructure.database import anonymous_session, owner_session
 from app.papers import problems
 from app.papers.models import Block, BlockPicture, Paper, PaperFile
@@ -134,7 +135,14 @@ def _publish(claim: Claim, result: ReadResult) -> str:
             raise Stopped
         db.execute(delete(Block).where(Block.paper_id == paper.id))
         # They belong to the old text.
-        for table in (Explanation, StoredPassage, Summary, EquationPart):
+        for table in (
+            Explanation,
+            StoredPassage,
+            Summary,
+            EquationPart,
+            FigureAnalysis,
+            FigureQuestion,
+        ):
             db.execute(delete(table).where(table.paper_id == paper.id))
         paper.indexed_version, paper.index_attempts = None, 0
         _add_blocks(db, paper, result)

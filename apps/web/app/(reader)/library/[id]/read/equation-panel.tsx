@@ -7,16 +7,16 @@ import {
   BookOpen,
   Calculator,
   Eye,
-  LoaderCircle,
   Sigma,
   Split,
   X,
 } from "lucide-react";
-import Link from "next/link";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type Problem, Progress, Section, shortModelName } from "@/components/explorer";
 import { Formula, MathText } from "@/components/math";
+import { PaperPicture } from "@/components/paper-picture";
 import { useSession } from "@/components/session";
-import { Button, buttonClass, ErrorNote, INPUT } from "@/components/ui";
+import { Button, INPUT } from "@/components/ui";
 import {
   ApiError,
   type ArticleBlock,
@@ -46,7 +46,7 @@ type EquationPanelProps = {
   onClose: () => void;
 };
 
-type Problem = { part: EquationPartName; code: string; message: string };
+type PartProblem = Problem & { part: EquationPartName };
 
 /** Explains one equation. Render it with a key that changes with the equation. */
 export function EquationPanel(props: EquationPanelProps) {
@@ -54,7 +54,7 @@ export function EquationPanel(props: EquationPanelProps) {
   const { explainError } = useSession();
   const [parts, setParts] = useState<EquationPart[]>([]);
   const [writing, setWriting] = useState<EquationPartName | null>("explanation");
-  const [problem, setProblem] = useState<Problem | null>(null);
+  const [problem, setProblem] = useState<PartProblem | null>(null);
   const [isSimple, setIsSimple] = useState(false);
   const [savedParts, setSavedParts] = useState<EquationPart[] | null>(null);
   const [question, setQuestion] = useState("");
@@ -113,7 +113,7 @@ export function EquationPanel(props: EquationPanelProps) {
   }
 
   const state = (part: EquationPartName, waiting: string) => (
-    <PartState
+    <Progress
       waiting={writing === part ? waiting : ""}
       problem={problem?.part === part ? problem : null}
       onRetry={() => write(part)}
@@ -186,7 +186,7 @@ export function EquationPanel(props: EquationPanelProps) {
                 derivation: derivation?.content,
                 example: example?.content,
               };
-              if (await props.onSave(equationAsNote(block, contents, shortName(explanation.model)))) {
+              if (await props.onSave(equationAsNote(block, contents, shortModelName(explanation.model)))) {
                 setSavedParts(parts);
               }
             }}
@@ -302,7 +302,7 @@ export function EquationPanel(props: EquationPanelProps) {
 
               <footer className="flex flex-wrap gap-x-4 gap-y-1 px-5 py-4 text-label text-secondary">
                 <p>
-                  Written by AI ({shortName(explanation.model)}), so it can be wrong.
+                  Written by AI ({shortModelName(explanation.model)}), so it can be wrong.
                   {explanation.is_outdated && " Made with an older version of our instructions."}
                 </p>
                 <button
@@ -321,8 +321,6 @@ export function EquationPanel(props: EquationPanelProps) {
     </>
   );
 }
-
-const shortName = (model: string) => model.split("/").at(-1) ?? model;
 
 type ExplainedProps = {
   content: EquationExplanation;
@@ -517,74 +515,16 @@ function PlaceLink(props: {
 }
 
 function Original({ paperId, block }: { paperId: string; block: ArticleBlock }) {
-  if (!block.picture) return <p className="break-words font-mono text-small">{block.text}</p>;
+  const { picture, position, text } = block;
+  if (!picture) return <p className="break-words font-mono text-small">{text}</p>;
   return (
-    <img
-      src={`/api/v1/papers/${paperId}/pictures/${block.position}`}
-      alt={block.text}
-      width={block.picture.width}
-      height={block.picture.height}
-      style={{ width: block.picture.width * 0.6 }}
-      className="mx-auto h-auto max-w-full mix-blend-multiply"
+    <PaperPicture
+      paperId={paperId}
+      position={position}
+      alt={text}
+      size={picture}
+      className="mx-auto max-w-full mix-blend-multiply"
     />
-  );
-}
-
-type PartStateProps = { waiting: string; problem: Problem | null; onRetry: () => void };
-
-function PartState({ waiting, problem, onRetry }: PartStateProps) {
-  if (waiting) {
-    return (
-      <p role="status" className="flex items-center gap-2 text-secondary">
-        <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-        {waiting}
-      </p>
-    );
-  }
-  if (!problem) return null;
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <ErrorNote>{problem.message}</ErrorNote>
-      {problem.code === "CONSENT_REQUIRED" ? (
-        <Link href="/settings" className={buttonClass("secondary")}>
-          Open Settings
-        </Link>
-      ) : (
-        problem.code !== "AI_NOT_SET_UP" && (
-          <Button look="secondary" onClick={onRetry}>
-            Try again
-          </Button>
-        )
-      )}
-    </div>
-  );
-}
-
-type SectionProps = {
-  id?: string;
-  title: string;
-  badge?: string;
-  isGreen?: boolean;
-  children: ReactNode;
-};
-
-function Section({ id, title, badge, isGreen = false, children }: SectionProps) {
-  return (
-    <section id={id} className="border-b border-line p-5">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h3 className="font-medium">{title}</h3>
-        {badge && (
-          <span
-            className={`shrink-0 rounded px-2 py-0.5 text-label ${
-              isGreen ? "bg-success-soft text-success" : "bg-highlight text-accent"
-            }`}
-          >
-            {badge}
-          </span>
-        )}
-      </div>
-      {children}
-    </section>
   );
 }
 

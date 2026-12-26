@@ -48,13 +48,13 @@ def find_passages(
         score += 3 * (simplify(term) in simplify(section))
         score += 100 * is_here
         center = places[0].start if places else max(text.find(term), 0)
-        passage = Passage(block.position, block.page, section[:200], _cut(text, center))
+        passage = Passage(block.position, block.page, section[:200], cut(text, center))
         scored.append((score, passage))
     best = sorted(scored, key=lambda item: -item[0])[:MAX_PASSAGES]
     return sorted((passage for _, passage in best), key=lambda passage: passage.position)
 
 
-def _cut(text: str, center: int) -> str:
+def cut(text: str, center: int) -> str:
     """A part of a long text around the term, cut between words."""
     if len(text) <= PASSAGE_LENGTH:
         return text
