@@ -63,6 +63,10 @@ class Paper(Base):
     claim: Mapped[int] = mapped_column(server_default="0")
     claimed_until: Mapped[datetime | None] = mapped_column(Timestamp)
 
+    last_read_at: Mapped[datetime | None] = mapped_column(Timestamp)
+    read_position: Mapped[int] = mapped_column(server_default="0")  # A block.
+    read_percent: Mapped[int] = mapped_column(server_default="0")
+
 
 class PaperFile(Base):
     __tablename__ = "paper_files"

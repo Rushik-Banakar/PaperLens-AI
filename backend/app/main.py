@@ -5,6 +5,7 @@ from fastapi import Depends, FastAPI
 from app.api.dependencies import require_trusted_origin
 from app.api.v1.accounts import router as accounts_router
 from app.api.v1.health import router as health_router
+from app.api.v1.notes import router as notes_router
 from app.api.v1.papers import router as papers_router
 from app.core.errors import install_error_handling
 
@@ -17,3 +18,4 @@ install_error_handling(app)
 app.include_router(health_router, prefix="/api/v1")
 app.include_router(accounts_router, prefix="/api/v1")
 app.include_router(papers_router, prefix="/api/v1")
+app.include_router(notes_router, prefix="/api/v1")

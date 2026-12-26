@@ -2,6 +2,7 @@
 
 import hashlib
 import unicodedata
+from typing import Literal
 from uuid import UUID, uuid4
 
 from sqlalchemy import delete, func, or_, select
@@ -10,11 +11,14 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
 from app.infrastructure.database import owner_session
+from app.notes.models import Note
 from app.papers import arxiv, problems
-from app.papers.models import Paper, PaperFile
+from app.papers.models import Block, BlockPicture, Paper, PaperFile
 
 MAX_BYTES = 25 * 1024 * 1024
 MAX_PAPERS = 200  # Per user. Protects the disk.
+
+Sort = Literal["added", "read"]
 
 
 def add_upload(user_id: UUID, pdf: bytes, file_name: str) -> tuple[Paper, bool]:
@@ -45,7 +49,7 @@ def import_from_arxiv(user_id: UUID, link_or_id: str) -> tuple[Paper, bool]:
 
 
 def list_papers(
-    user_id: UUID, search: str, status: str | None, limit: int, offset: int
+    user_id: UUID, search: str, status: str | None, sort: Sort, limit: int, offset: int
 ) -> tuple[list[Paper], int]:
     conditions = [Paper.owner_id == user_id]
     if search:
@@ -59,12 +63,16 @@ def list_papers(
         )
     if status:
         conditions.append(Paper.status == status)
+    newest = Paper.created_at
+    if sort == "read":
+        conditions.append(Paper.last_read_at.is_not(None))
+        newest = Paper.last_read_at
     with owner_session(user_id) as db:
         total = db.scalar(select(func.count()).select_from(Paper).where(*conditions))
         papers = db.scalars(
             select(Paper)
             .where(*conditions)
-            .order_by(Paper.created_at.desc(), Paper.id)
+            .order_by(newest.desc(), Paper.id)
             .limit(limit)
             .offset(offset)
         ).all()
@@ -88,6 +96,42 @@ def get_pdf(user_id: UUID, paper_id: UUID) -> bytes:
     return content
 
 
+def get_article(user_id: UUID, paper_id: UUID) -> tuple[Paper, list]:
+    """The paper, and its blocks in reading order with the size of each picture."""
+    with owner_session(user_id) as db:
+        paper = _find(db, user_id, paper_id)
+        _check_readable(paper)
+        blocks = db.execute(
+            select(Block, BlockPicture.width, BlockPicture.height)
+            .outerjoin(BlockPicture, BlockPicture.block_id == Block.id)
+            .where(Block.owner_id == user_id, Block.paper_id == paper_id)
+            .order_by(Block.position)
+        ).all()
+    return paper, list(blocks)
+
+
+def get_picture(user_id: UUID, paper_id: UUID, position: int) -> bytes:
+    with owner_session(user_id) as db:
+        png = db.scalar(
+            select(BlockPicture.png)
+            .join(Block, Block.id == BlockPicture.block_id)
+            .where(
+                Block.owner_id == user_id, Block.paper_id == paper_id, Block.position == position
+            )
+        )
+    if png is None:
+        raise AppError(404, "PICTURE_NOT_FOUND", "This picture does not exist.")
+    return png
+
+
+def save_progress(user_id: UUID, paper_id: UUID, position: int, percent: int) -> None:
+    with owner_session(user_id) as db:
+        paper = _find(db, user_id, paper_id, lock=True)
+        _check_readable(paper)
+        paper.read_position, paper.read_percent = position, percent
+        paper.last_read_at = func.now()
+
+
 def cancel(user_id: UUID, paper_id: UUID) -> Paper:
     with owner_session(user_id) as db:
         paper = _find(db, user_id, paper_id, lock=True)
@@ -107,9 +151,16 @@ def retry(user_id: UUID, paper_id: UUID) -> Paper:
 
 
 def delete_paper(user_id: UUID, paper_id: UUID) -> None:
-    """The database deletes the file, text and pictures together with the paper."""
+    """The database deletes the file, text and pictures together with the paper.
+
+    Notes with the user's own words stay. Bare highlights and bookmarks mean nothing
+    without the paper, so they go too.
+    """
     with owner_session(user_id) as db:
-        _find(db, user_id, paper_id)
+        _find(db, user_id, paper_id, lock=True)
+        db.execute(
+            delete(Note).where(Note.owner_id == user_id, Note.paper_id == paper_id, Note.body == "")
+        )
         db.execute(delete(Paper).where(Paper.owner_id == user_id, Paper.id == paper_id))
 
 
@@ -154,6 +205,11 @@ def _find(db: Session, user_id: UUID, paper_id: UUID, lock: bool = False) -> Pap
     if paper is None:  # Also when it belongs to someone else: do not reveal that it exists.
         raise _not_found()
     return paper
+
+
+def _check_readable(paper: Paper) -> None:
+    if paper.status not in ("ready", "partial"):
+        raise AppError(409, "NOT_READY", "This paper cannot be read yet.")
 
 
 def _clean_name(name: str) -> str:

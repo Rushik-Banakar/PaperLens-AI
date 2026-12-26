@@ -91,3 +91,23 @@ def new_browser(database):
 @pytest.fixture
 def browser(new_browser):
     return new_browser()
+
+
+@pytest.fixture
+def new_user(new_browser):
+    def sign_up(name):
+        browser = new_browser()
+        details = {
+            "email": f"{name}@example.com",
+            "password": "correct horse battery",
+            "display_name": name,
+        }
+        assert browser.post("/api/v1/auth/register", json=details).status_code == 201
+        return browser
+
+    return sign_up
+
+
+@pytest.fixture
+def ada(new_user):
+    return new_user("ada")

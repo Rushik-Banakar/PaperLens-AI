@@ -20,6 +20,7 @@ KINDS = {
     "code": "code",
     "footnote": "footnote",
 }
+BULLETS = ("•", "·", "∙", "–", "-")
 WITH_PICTURE = ("equation", "table", "figure")
 
 
@@ -58,12 +59,20 @@ class StructuredReader:
         place = item.prov[0]
         block = {"kind": kind, "level": None, "page": place.page_no, "caption": "", "picture": None}
         if kind == "table":
-            block["text"] = clean(item.export_to_markdown(document))
+            # The caption is saved separately, so keep only the rows.
+            lines = clean(item.export_to_markdown(document)).splitlines()
+            block["text"] = "\n".join(line for line in lines if line.startswith("|"))
         elif kind == "figure":
             block["text"] = ""
         else:
             # Docling leaves equations empty and keeps their raw text in "orig".
             block["text"] = clean(item.text or item.orig)
+        marker = clean(getattr(item, "marker", ""))
+        if any(c.isalnum() for c in marker):
+            # Docling removes the number of a list item, but papers refer to it: "see [13]".
+            block["text"] = f"{marker} {block['text']}"
+        if kind == "heading" and block["text"].startswith(BULLETS):
+            block["kind"] = kind = "list_item"
         if kind in ("table", "figure"):
             block["caption"] = clean(item.caption_text(document))
         if kind == "heading":

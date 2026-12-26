@@ -12,9 +12,12 @@ from app.core.errors import AppError
 from app.papers import service
 from app.papers.schemas import (
     AddedPaperResponse,
+    ArticleResponse,
+    BlockResponse,
     ImportRequest,
     PaperListResponse,
     PaperResponse,
+    ProgressRequest,
     Status,
 )
 
@@ -55,16 +58,40 @@ def list_papers(
     user: SignedInUser,
     search: Annotated[str, Query(max_length=200)] = "",
     status: Status | None = None,
+    sort: service.Sort = "added",
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0, le=10_000)] = 0,
 ) -> PaperListResponse:
-    papers, total = service.list_papers(user.id, search.strip(), status, limit, offset)
+    papers, total = service.list_papers(user.id, search.strip(), status, sort, limit, offset)
     return PaperListResponse(items=[PaperResponse.from_paper(p) for p in papers], total=total)
 
 
 @router.get("/{paper_id}")
 def get_paper(user: SignedInUser, paper_id: UUID) -> PaperResponse:
     return PaperResponse.from_paper(service.get_paper(user.id, paper_id))
+
+
+@router.get("/{paper_id}/article")
+def get_article(user: SignedInUser, paper_id: UUID) -> ArticleResponse:
+    paper, blocks = service.get_article(user.id, paper_id)
+    return ArticleResponse(
+        paper=PaperResponse.from_paper(paper),
+        blocks=[BlockResponse.from_block(*row) for row in blocks],
+    )
+
+
+@router.get("/{paper_id}/pictures/{position}", response_class=Response)
+def get_picture(user: SignedInUser, paper_id: UUID, position: int) -> Response:
+    return Response(
+        service.get_picture(user.id, paper_id, position),
+        media_type="image/png",
+        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"},
+    )
+
+
+@router.put("/{paper_id}/progress", status_code=status.HTTP_204_NO_CONTENT)
+def save_progress(user: SignedInUser, paper_id: UUID, request: ProgressRequest) -> None:
+    service.save_progress(user.id, paper_id, request.position, request.percent)
 
 
 @router.get("/{paper_id}/pdf", response_class=Response)
