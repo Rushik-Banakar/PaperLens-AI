@@ -1,13 +1,10 @@
 """Rules for marked terms and their explanations."""
 
-from collections.abc import Iterator
-from contextlib import contextmanager
 from uuid import UUID
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.exc import IntegrityError, OperationalError
-from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from app.ai import gateway
 from app.concepts import prompt
@@ -55,7 +52,8 @@ def explain(user_id: UUID, request: ExplainRequest) -> Explanation:
     if saved := _find_saved(user_id, paper.id, key, request.depth):
         return saved
 
-    with _one_at_a_time(user_id):
+    busy = "Another explanation is still being written."
+    with gateway.one_at_a_time(user_id, "explain", busy):
         # Perhaps the same explanation was made while this request was waiting.
         if saved := _find_saved(user_id, paper.id, key, request.depth):
             return saved
@@ -163,25 +161,3 @@ def _find_saved(user_id: UUID, paper_id: UUID, key: str, depth: Depth) -> Explan
                 Explanation.depth == depth,
             )
         )
-
-
-@contextmanager
-def _one_at_a_time(user_id: UUID) -> Iterator[Session]:
-    """Let each user generate one explanation at a time.
-
-    So two requests for the same term never use the free quota twice, and nobody can get
-    past the daily limit with many requests at once. The database releases the lock when
-    the transaction ends, even after a crash.
-    """
-    with owner_session(user_id) as db:
-        db.execute(text("SET LOCAL lock_timeout = '15s'"))
-        try:
-            db.execute(
-                text("SELECT pg_advisory_xact_lock(hashtextextended(:name, 0))"),
-                {"name": f"explain:{user_id}"},
-            )
-        except OperationalError:
-            raise AppError(
-                429, "AI_BUSY", "Another explanation is still being written.", retry_after=5
-            ) from None
-        yield db

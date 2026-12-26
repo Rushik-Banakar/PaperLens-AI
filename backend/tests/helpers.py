@@ -1,6 +1,11 @@
 """Things that several test files use."""
 
 import base64
+import json
+import re
+import zlib
+
+import httpx2
 
 from app.papers.parser_client import CheckResult, ReadResult, Stopped
 
@@ -61,3 +66,68 @@ def add_paper(browser, pdf=PDF) -> str:
 
 def get_paper(browser, paper_id) -> dict:
     return browser.get(f"/api/v1/papers/{paper_id}").json()
+
+
+def allow_ai(browser, allowed=True):
+    revision = browser.get("/api/v1/me").json()["revision"]
+    change = {"expected_revision": revision, "external_ai_consent": allowed}
+    assert browser.patch("/api/v1/me", json=change).status_code == 200
+
+
+class FakeAi:
+    """Answers like Groq. "replies" says what each next call returns, "default" the others."""
+
+    def __init__(self):
+        self.requests, self.replies, self.default = [], [], {}
+
+    def handle(self, request):
+        assert request.headers["authorization"] == "Bearer test-key"
+        body = json.loads(request.content)
+        self.requests.append(body)
+        reply = self.replies.pop(0) if self.replies else self.default
+        if isinstance(reply, Exception):
+            raise reply
+        if isinstance(reply, httpx2.Response):
+            return reply
+        text = reply if isinstance(reply, str) else json.dumps(reply)
+        usage = {"prompt_tokens": 100, "completion_tokens": 50}
+        if body.get("stream"):
+            # In small pieces, so that markers like "---" arrive in parts.
+            pieces = [text[i : i + 3] for i in range(0, len(text), 3)]
+            events = [{"choices": [{"delta": {"content": piece}}]} for piece in pieces]
+            events.append({"choices": [], "usage": usage})
+            lines = [f"data: {json.dumps(event)}\n\n" for event in events]
+            return httpx2.Response(200, text="".join([*lines, "data: [DONE]\n\n"]))
+        message = {"choices": [{"message": {"content": text}}], "usage": usage}
+        return httpx2.Response(200, json=message)
+
+    @property
+    def models(self):
+        return [request["model"] for request in self.requests]
+
+    def sent(self, index=-1) -> dict:
+        """The user message of a request."""
+        return json.loads(self.requests[index]["messages"][1]["content"])
+
+
+def _words(text):
+    return {word.rstrip("s") for word in re.findall(r"\w+", text.lower()) if len(word) > 2}
+
+
+class FakeSearchModels:
+    """Compares words instead of meaning, but has the same functions as the real models."""
+
+    def count_tokens(self, text):
+        return len(text.split())
+
+    def embed_question(self, text):
+        vector = [0.01] * 384
+        for word in _words(text):
+            vector[zlib.crc32(word.encode()) % 384] += 1
+        return vector
+
+    def embed_passages(self, texts):
+        return [self.embed_question(text) for text in texts]
+
+    def rate(self, question, passages, max_seconds):
+        return [4.0 * len(_words(question) & _words(text)) - 6 for text in passages]

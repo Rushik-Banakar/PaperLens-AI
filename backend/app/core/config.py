@@ -44,6 +44,16 @@ class AiSettings(BaseSettings):
     groq_api_key: SecretStr | None = None
 
 
+class SearchSettings(BaseSettings):
+    # The folder with the two search models. Empty: the usual folder of the library.
+    search_models_dir: str | None = None
+
+
+@lru_cache
+def get_search_settings() -> SearchSettings:
+    return SearchSettings()
+
+
 @lru_cache
 def get_ai_settings() -> AiSettings:
     return AiSettings()

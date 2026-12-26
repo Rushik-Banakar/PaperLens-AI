@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Maximize2, NotebookPen, PanelLeft } from "lucide-react";
+import { ArrowLeft, Maximize2, MessageSquare, NotebookPen, PanelLeft } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PdfLink } from "@/components/pdf-link";
@@ -16,16 +16,20 @@ import {
   listNotes,
   type NewNote,
   type Note,
+  type SelectedPassage,
 } from "@/lib/api";
 import { findPlace, splitArticle } from "@/lib/article";
+import { findSource } from "@/lib/chat";
 import { asNote, findSaved, type Known, remember, termKey } from "@/lib/explanations";
 import { describeSource } from "@/lib/papers";
 import { usePolled } from "@/lib/use-polled";
 import { ArticleBody, blockId, FrontMatter } from "./article-body";
+import { AssistantPanel } from "./assistant-panel";
 import { ContentsPanel } from "./contents-panel";
 import { ExplanationCard } from "./explanation-card";
 import { NotesPanel } from "./notes-panel";
 import { SelectionToolbar } from "./selection-toolbar";
+import { useChat } from "./use-chat";
 import { useReadingPosition } from "./use-reading-position";
 import { type Subject, useTermHover } from "./use-term-hover";
 
@@ -59,6 +63,7 @@ export function ReaderPage({ id }: { id: string }) {
 
 const isWide = (pixels: number) => window.matchMedia(`(min-width: ${pixels}px)`).matches;
 
+type Side = "assistant" | "notes";
 type ReaderProps = { article: Article; savedNotes: Note[]; concepts: Concepts };
 
 function Reader({ article, savedNotes, concepts }: ReaderProps) {
@@ -68,7 +73,12 @@ function Reader({ article, savedNotes, concepts }: ReaderProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
   const [contentsOpen, setContentsOpen] = useState(() => isWide(1024));
-  const [notesOpen, setNotesOpen] = useState(() => isWide(1280));
+  // The panel on the right. There is only space for one.
+  const [side, setSide] = useState<Side | null>(() => (isWide(1280) ? "assistant" : null));
+  const [lastSide, setLastSide] = useState<Side>("assistant"); // To leave the focus mode.
+  const [expanded, setExpanded] = useState(false);
+  const chat = useChat(paper.id);
+  const [askAbout, setAskAbout] = useState<SelectedPassage | null>(null);
   const articleRef = useRef<HTMLElement>(null);
 
   const { front, body } = useMemo(() => splitArticle(blocks, paper.title), [blocks, paper.title]);
@@ -82,11 +92,16 @@ function Reader({ article, savedNotes, concepts }: ReaderProps) {
     savedNotes.find((note) => window.location.hash === `#note-${note.id}`),
   );
   const linkedPlace = linkedNote ? places.get(linkedNote.id)?.position : undefined;
-  const [startPosition] = useState(linkedPlace ?? paper.read_position);
+  // Links from a summary or from another paper end with #block-<position>.
+  const [linkedBlock] = useState(() => /^#block-(\d+)$/.exec(window.location.hash)?.[1]);
+  const [startPosition] = useState(
+    linkedPlace ?? (linkedBlock ? Number(linkedBlock) : paper.read_position),
+  );
   const position = useReadingPosition(paper.id, articleRef, startPosition);
   useEffect(() => {
     if (linkedNote) {
       setSelectedId(linkedNote.id);
+      setSide("notes");
       window.history.replaceState(null, "", window.location.pathname);
     }
   }, [linkedNote]);
@@ -144,7 +159,7 @@ function Reader({ article, savedNotes, concepts }: ReaderProps) {
       if (event.key !== "Escape") return;
       if (subject) return setSubject(null);
       if (!isWide(1024)) setContentsOpen(false);
-      if (!isWide(1280)) setNotesOpen(false);
+      if (!isWide(1280)) setSide(null);
     }
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
@@ -153,12 +168,18 @@ function Reader({ article, savedNotes, concepts }: ReaderProps) {
   function goTo(target: number) {
     document.getElementById(blockId(target))?.scrollIntoView();
     if (!isWide(1024)) setContentsOpen(false);
-    if (!isWide(1280)) setNotesOpen(false);
+    if (!isWide(1280)) setSide(null);
+  }
+
+  function toggle(panel: Side) {
+    setSide(side === panel ? null : panel);
+    setLastSide(panel);
   }
 
   function openNote(note: Pick<Note, "id">) {
     setSelectedId(note.id);
-    setNotesOpen(true);
+    setSide("notes");
+    setLastSide("notes");
   }
 
   async function add(details: NewNote): Promise<Note | null> {
@@ -174,7 +195,7 @@ function Reader({ article, savedNotes, concepts }: ReaderProps) {
     }
   }
 
-  const panelsOpen = contentsOpen || notesOpen;
+  const panelsOpen = contentsOpen || side !== null;
   return (
     <div className="flex min-h-screen bg-surface">
       {contentsOpen && (
@@ -208,7 +229,7 @@ function Reader({ article, savedNotes, concepts }: ReaderProps) {
             aria-pressed={!panelsOpen}
             onClick={() => {
               setContentsOpen(!panelsOpen);
-              setNotesOpen(!panelsOpen);
+              setSide(panelsOpen ? null : lastSide);
             }}
             className={buttonClass("secondary", "max-lg:hidden")}
           >
@@ -221,12 +242,24 @@ function Reader({ article, savedNotes, concepts }: ReaderProps) {
           </PdfLink>
           <button
             type="button"
-            aria-expanded={notesOpen}
-            onClick={() => setNotesOpen(!notesOpen)}
-            className={buttonClass("secondary", "whitespace-nowrap")}
+            aria-label="Notes"
+            aria-expanded={side === "notes"}
+            onClick={() => toggle("notes")}
+            className={buttonClass("secondary", "whitespace-nowrap max-sm:!px-2.5")}
           >
             <NotebookPen aria-hidden="true" className="size-4" strokeWidth={1.75} />
-            Notes{notes.length > 0 && ` (${notes.length})`}
+            <span className="max-sm:hidden">Notes</span>
+            {notes.length > 0 && `(${notes.length})`}
+          </button>
+          <button
+            type="button"
+            aria-label="Assistant"
+            aria-expanded={side === "assistant"}
+            onClick={() => toggle("assistant")}
+            className={buttonClass("secondary", "max-sm:!px-2.5")}
+          >
+            <MessageSquare aria-hidden="true" className="size-4" strokeWidth={1.75} />
+            <span className="max-sm:hidden">Assistant</span>
           </button>
         </header>
 
@@ -262,6 +295,11 @@ function Reader({ article, savedNotes, concepts }: ReaderProps) {
             <SelectionToolbar
               articleRef={articleRef}
               onExplain={(next) => openCard(next, "click")}
+              onAsk={(passage) => {
+                setAskAbout(passage);
+                setSide("assistant");
+                setLastSide("assistant");
+              }}
               onHighlight={(passage) => add({ kind: "highlight", ...passage })}
               onAddNote={async (passage) => {
                 const note = await add({ kind: "highlight", ...passage });
@@ -305,7 +343,22 @@ function Reader({ article, savedNotes, concepts }: ReaderProps) {
         )}
       </div>
 
-      {notesOpen && (
+      {side === "assistant" && (
+        <AssistantPanel
+          chat={chat}
+          passage={askAbout}
+          expanded={expanded}
+          onPassage={setAskAbout}
+          onExpand={setExpanded}
+          onGoTo={(source) => {
+            const target = findSource(blocks, source);
+            if (target !== null) goTo(target);
+          }}
+          onSave={async (body) => (await add({ kind: "note", body })) !== null}
+          onClose={() => setSide(null)}
+        />
+      )}
+      {side === "notes" && (
         <NotesPanel
           paperId={paper.id}
           notes={notes}
@@ -319,7 +372,7 @@ function Reader({ article, savedNotes, concepts }: ReaderProps) {
           }}
           onChanged={(note) => setNotes((all) => all.map((old) => (old.id === note.id ? note : old)))}
           onDeleted={(note) => setNotes((all) => all.filter(({ id }) => id !== note.id))}
-          onClose={() => setNotesOpen(false)}
+          onClose={() => setSide(null)}
         />
       )}
     </div>

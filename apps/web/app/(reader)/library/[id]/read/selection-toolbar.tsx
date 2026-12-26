@@ -1,26 +1,29 @@
 "use client";
 
-import { Highlighter, NotebookPen, Sparkles } from "lucide-react";
+import { Highlighter, MessageSquare, NotebookPen, Sparkles } from "lucide-react";
 import { type RefObject, useEffect, useState } from "react";
+import type { SelectedPassage } from "@/lib/api";
 import { countCharacters } from "@/lib/article";
 import { anchorOf, type Subject } from "./use-term-hover";
 
 export type Passage = { position: number; start_offset: number; end_offset: number };
 type Selected = { passage: Passage; subject: Subject; top: number; left: number };
 
-const TOOLBAR_WIDTH = 300;
+const TOOLBAR_WIDTH = 370;
 const LONGEST_TO_EXPLAIN = 300; // Characters, like in the backend.
+const LONGEST_TO_ASK = 1500;
 
 type SelectionToolbarProps = {
   articleRef: RefObject<HTMLElement | null>;
   onExplain: (subject: Subject) => void;
+  onAsk: (passage: SelectedPassage) => void;
   onHighlight: (passage: Passage) => void;
   onAddNote: (passage: Passage) => void;
 };
 
 /** Appears below selected text. Must be inside the article, which must be "relative". */
 export function SelectionToolbar(props: SelectionToolbarProps) {
-  const { articleRef, onExplain, onHighlight, onAddNote } = props;
+  const { articleRef, onExplain, onAsk, onHighlight, onAddNote } = props;
   const [selected, setSelected] = useState<Selected | null>(null);
 
   useEffect(() => {
@@ -61,6 +64,16 @@ export function SelectionToolbar(props: SelectionToolbarProps) {
         <button type="button" className={button} onClick={() => use(() => onExplain(subject))}>
           <Sparkles aria-hidden="true" className="size-4" strokeWidth={1.75} />
           Explain
+        </button>
+      )}
+      {countCharacters(subject.term) <= LONGEST_TO_ASK && (
+        <button
+          type="button"
+          className={button}
+          onClick={() => use(() => onAsk({ position: passage.position, quote: subject.term }))}
+        >
+          <MessageSquare aria-hidden="true" className="size-4" strokeWidth={1.75} />
+          Ask
         </button>
       )}
       <button type="button" className={button} onClick={() => use(() => onHighlight(passage))}>

@@ -5,11 +5,13 @@ import os
 # This helper container is not needed: the fixture below always removes the database.
 os.environ["TESTCONTAINERS_RYUK_DISABLED"] = "true"
 
+import httpx2
 import psycopg
 import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
+from helpers import FakeAi, FakeSearchModels
 from testcontainers.community.postgres import PostgresContainer
 
 from app.ai import gateway
@@ -17,6 +19,7 @@ from app.core.config import get_ai_settings, get_auth_settings, get_database_set
 from app.infrastructure.database import get_engine
 from app.infrastructure.provision import provision_app_role
 from app.main import app
+from app.search import local_models
 
 ORIGIN = "http://localhost:3000"
 APP_PASSWORD = "app-test-password"
@@ -38,9 +41,20 @@ def auth_environment(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "test-key")
     monkeypatch.setattr(gateway, "new_client", lambda: pytest.fail("Tried to call the AI service"))
     monkeypatch.setattr(gateway, "_paused_until", {})
+    models = FakeSearchModels()
+    for name in ("count_tokens", "embed_question", "embed_passages", "rate"):
+        monkeypatch.setattr(local_models, name, getattr(models, name))
     clear_caches()
     yield
     clear_caches()
+
+
+@pytest.fixture
+def ai(monkeypatch):
+    fake = FakeAi()
+    client = lambda: httpx2.Client(transport=httpx2.MockTransport(fake.handle))  # noqa: E731
+    monkeypatch.setattr(gateway, "new_client", client)
+    return fake
 
 
 @pytest.fixture(scope="session")

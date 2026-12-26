@@ -62,6 +62,9 @@ class Paper(Base):
     # Goes up each time a worker takes the paper. An old worker can then no longer save.
     claim: Mapped[int] = mapped_column(server_default="0")
     claimed_until: Mapped[datetime | None] = mapped_column(Timestamp)
+    # Which version of the search index this paper has. Empty: not searchable yet.
+    indexed_version: Mapped[int | None]
+    index_attempts: Mapped[int] = mapped_column(server_default="0")
 
     last_read_at: Mapped[datetime | None] = mapped_column(Timestamp)
     read_position: Mapped[int] = mapped_column(server_default="0")  # A block.

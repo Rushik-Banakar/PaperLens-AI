@@ -5,9 +5,12 @@ Groq's free plan) and records every call. There is no paid fallback: when the fr
 is used up, the user sees a message instead.
 """
 
+import json
 import logging
 import math
 import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import TypeVar
@@ -15,7 +18,8 @@ from uuid import UUID
 
 import httpx2
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
+from sqlalchemy.exc import OperationalError
 
 from app.accounts.service import has_ai_consent
 from app.ai.models import AiCall
@@ -25,10 +29,12 @@ from app.infrastructure.database import owner_session
 
 logger = logging.getLogger(__name__)
 Answer = TypeVar("Answer", bound=BaseModel)
+Result = TypeVar("Result")
 
 URL = "https://api.groq.com/openai/v1/chat/completions"
 CALLS_PER_DAY = 60  # Per user. The free plan allows 100 per model for the whole app.
 TIMEOUT = 10
+STREAM_SECONDS = 60  # The longest that writing one answer may take.
 DEFAULT_PAUSE = 60  # Seconds, when the provider does not say how long to wait.
 
 
@@ -55,18 +61,109 @@ class _CallFailed(Exception):
 
 
 def ask(
-    user_id: UUID, task: str, instructions: str, content: str, answer_type: type[Answer]
+    user_id: UUID,
+    task: str,
+    instructions: str,
+    content: str,
+    answer_type: type[Answer],
+    timeout: float = TIMEOUT,
 ) -> tuple[Answer, str]:
     """Ask for a JSON answer. Returns the checked answer and the name of the model."""
+
+    def call(model: Model, usage: dict[str, int]) -> Answer:
+        request = _request(model, instructions, content)
+        request["response_format"] = {"type": "json_object"}
+        with new_client() as client:
+            response = client.post(URL, json=request, headers=_headers(), timeout=timeout)
+        _check_status(model, response)
+        body = response.json()
+        usage.update(body.get("usage") or {})
+        return answer_type.model_validate_json(body["choices"][0]["message"]["content"])
+
+    return _try_models(user_id, task, call)
+
+
+def write(
+    user_id: UUID, task: str, instructions: str, content: str, on_text: Callable[[str], bool]
+) -> str:
+    """Let a model write text, and pass on each piece at once. Returns the name of the model.
+
+    "on_text" returns False to stop early. The second model can only help out before the
+    first piece: after that, the user has already seen the beginning of an answer.
+    """
+    has_begun = False
+
+    def call(model: Model, usage: dict[str, int]) -> None:
+        nonlocal has_begun
+        request = _request(model, instructions, content)
+        request |= {"stream": True, "stream_options": {"include_usage": True}}
+        deadline = time.monotonic() + STREAM_SECONDS
+        with (
+            new_client() as client,
+            client.stream("POST", URL, json=request, headers=_headers()) as response,
+        ):
+            _check_status(model, response)
+            for line in response.iter_lines():
+                if not line.startswith("data:") or line == "data: [DONE]":
+                    continue
+                event = json.loads(line.removeprefix("data:"))
+                if "error" in event:
+                    raise _CallFailed("stream_error")
+                usage.update(event.get("usage") or {})
+                choices = event.get("choices") or [{}]
+                if piece := (choices[0].get("delta") or {}).get("content"):
+                    has_begun = True
+                    if not on_text(piece):
+                        return
+                if time.monotonic() > deadline:
+                    raise _CallFailed("timeout")
+        if not has_begun:
+            raise _CallFailed("invalid_answer")
+
+    return _try_models(user_id, task, call, may_try_next=lambda: not has_begun)[1]
+
+
+def check_allowed(user_id: UUID) -> None:
+    """Report early what would stop every AI request of this user."""
     if not get_ai_settings().groq_api_key:
-        raise AppError(503, "AI_NOT_SET_UP", "AI explanations are not set up on this server.")
+        raise AppError(503, "AI_NOT_SET_UP", "AI features are not set up on this server.")
     if not has_ai_consent(user_id):
         raise AppError(
             403,
             "CONSENT_REQUIRED",
-            "Explanations send short passages of your paper to an external AI service. "
+            "AI features send short passages of your paper to an external AI service. "
             "You can allow this in Settings.",
         )
+    _check_daily_limit(user_id)
+
+
+@contextmanager
+def one_at_a_time(user_id: UUID, task: str, busy_message: str) -> Iterator[None]:
+    """Let each user do this one at a time.
+
+    So two equal requests never use the free quota twice, and nobody can get past the daily
+    limit with many requests at once. The database releases the lock when the transaction
+    ends, even after a crash.
+    """
+    with owner_session(user_id) as db:
+        db.execute(text("SET LOCAL lock_timeout = '15s'"))
+        try:
+            db.execute(
+                text("SELECT pg_advisory_xact_lock(hashtextextended(:name, 0))"),
+                {"name": f"{task}:{user_id}"},
+            )
+        except OperationalError:
+            raise AppError(429, "AI_BUSY", busy_message, retry_after=5) from None
+        yield
+
+
+def _try_models(
+    user_id: UUID,
+    task: str,
+    call: Callable[[Model, dict[str, int]], Result],
+    may_try_next: Callable[[], bool] = lambda: True,
+) -> tuple[Result, str]:
+    check_allowed(user_id)
     for model in MODELS:
         if _paused_until.get(model.name, 0) > time.monotonic():
             continue
@@ -75,53 +172,46 @@ def ask(
         usage: dict[str, int] = {}
         outcome = "ok"
         try:
-            return _call(model, instructions, content, answer_type, usage), model.name
+            return call(model, usage), model.name
         except _CallFailed as failure:
             outcome = failure.outcome
-            logger.warning("AI call to %s failed: %s", model.name, outcome)
+        except httpx2.TimeoutException:
+            outcome = "timeout"
+        except httpx2.HTTPError:
+            outcome = "connection"
+        except (ValidationError, ValueError, LookupError, TypeError, AttributeError):
+            outcome = "invalid_answer"
         finally:
             _record(user_id, task, model.name, outcome, usage, time.monotonic() - started)
+        logger.warning("AI call to %s failed: %s", model.name, outcome)
+        if not may_try_next():
+            break
     raise _unavailable()
 
 
-def _call(
-    model: Model,
-    instructions: str,
-    content: str,
-    answer_type: type[Answer],
-    usage: dict[str, int],
-) -> Answer:
-    request = {
+def _request(model: Model, instructions: str, content: str) -> dict:
+    return {
         "model": model.name,
         "messages": [
             {"role": "system", "content": instructions},
             {"role": "user", "content": content},
         ],
-        "response_format": {"type": "json_object"},
         "max_completion_tokens": 1000,
         "temperature": 0.2,
         **model.options,
     }
-    key = get_ai_settings().groq_api_key.get_secret_value()
-    try:
-        with new_client() as client:
-            response = client.post(URL, json=request, headers={"Authorization": f"Bearer {key}"})
-    except httpx2.TimeoutException:
-        raise _CallFailed("timeout") from None
-    except httpx2.HTTPError:
-        raise _CallFailed("connection") from None
 
+
+def _headers() -> dict[str, str]:
+    return {"Authorization": f"Bearer {get_ai_settings().groq_api_key.get_secret_value()}"}
+
+
+def _check_status(model: Model, response: httpx2.Response) -> None:
     if response.status_code == 429:
         _paused_until[model.name] = time.monotonic() + _seconds_to_wait(response)
         raise _CallFailed("quota")
     if response.status_code != 200:
         raise _CallFailed(f"http_{response.status_code}")
-    try:
-        body = response.json()
-        usage.update(body.get("usage") or {})
-        return answer_type.model_validate_json(body["choices"][0]["message"]["content"])
-    except (ValidationError, ValueError, LookupError, TypeError, AttributeError):
-        raise _CallFailed("invalid_answer") from None
 
 
 def new_client() -> httpx2.Client:
@@ -140,7 +230,7 @@ def _check_daily_limit(user_id: UUID) -> None:
         raise AppError(
             429,
             "DAILY_LIMIT",
-            "You have used all AI requests for today. Saved explanations still open.",
+            "You have used all AI requests for today. Everything that was saved still opens.",
         )
 
 
@@ -176,7 +266,17 @@ def _unavailable() -> AppError:
         return AppError(
             429,
             "AI_QUOTA_USED",
-            "The free AI quota is used up for now. Please try again later.",
+            f"The free AI quota is used up for now. Please try again {_in_words(min(waits))}.",
             retry_after=math.ceil(min(waits)),
         )
+    if waits[0] > 0:
+        message = f"The AI service is busy. Please try again {_in_words(waits[0])}."
+        return AppError(503, "AI_UNAVAILABLE", message)
     return AppError(503, "AI_UNAVAILABLE", "The AI service did not answer. Please try again.")
+
+
+def _in_words(seconds: float) -> str:
+    minutes = math.ceil(seconds / 60)
+    if minutes > 90:
+        return f"in about {round(minutes / 60)} hours"
+    return "in a minute" if minutes <= 1 else f"in {minutes} minutes"

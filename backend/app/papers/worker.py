@@ -1,5 +1,7 @@
 """Processes waiting papers, one at a time. Started with: python -m app.papers.worker
 
+When nothing is waiting, it makes papers searchable for questions and summaries.
+
 A worker "claims" a paper for a short time and keeps extending the claim while it works.
 If the worker crashes, the claim runs out and the paper is picked up again.
 """
@@ -27,6 +29,9 @@ from app.papers.parser_client import (
     ReadResult,
     Stopped,
 )
+from app.search import indexer, local_models
+from app.search.models import StoredPassage
+from app.summaries.models import Summary
 
 CLAIM_SECONDS = 60
 MAX_ATTEMPTS = 3
@@ -127,8 +132,10 @@ def _publish(claim: Claim, result: ReadResult) -> str:
         if paper is None:
             raise Stopped
         db.execute(delete(Block).where(Block.paper_id == paper.id))
-        # They point to passages of the old text.
-        db.execute(delete(Explanation).where(Explanation.paper_id == paper.id))
+        # They belong to the old text.
+        for table in (Explanation, StoredPassage, Summary):
+            db.execute(delete(table).where(table.paper_id == paper.id))
+        paper.indexed_version, paper.index_attempts = None, 0
         _add_blocks(db, paper, result)
         if paper.arxiv_id is None:  # arXiv already told us the right title.
             paper.title = _find_title(result) or paper.title
@@ -177,6 +184,19 @@ def _add_blocks(db: Session, paper: Paper, result: ReadResult) -> None:
     db.add_all(pictures)
 
 
+def _index_next() -> bool:
+    try:
+        found = indexer.index_next()
+    except SQLAlchemyError:
+        raise
+    except Exception:  # A problem in the search models must never stop papers from being read.
+        logger.exception("A paper could not be made searchable")
+        return True
+    if not found:
+        local_models.unload()  # Gives the memory back. It loads again in a second.
+    return found
+
+
 def run() -> None:
     stop = threading.Event()
     for name in (signal.SIGTERM, signal.SIGINT):
@@ -185,7 +205,7 @@ def run() -> None:
     logger.info("Ready")
     while not stop.is_set():
         try:
-            found = process_next(parser)
+            found = process_next(parser) or _index_next()
         except SQLAlchemyError as error:
             # For example a database restart. The claim runs out and the paper is retried.
             logger.warning("Database problem: %s", type(error).__name__)

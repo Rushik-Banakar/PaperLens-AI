@@ -1,5 +1,7 @@
 /** Calls from the browser to the PaperLens API. */
 
+import { EventReader } from "./chat";
+
 export type Proficiency = "beginner" | "intermediate" | "advanced";
 
 export type Profile = {
@@ -109,6 +111,63 @@ export type Explanation = {
 };
 
 export type Concepts = { marks: TermMark[]; explanations: Explanation[] };
+
+/** Where to look for answers: only in this paper, or also in other papers. */
+export type ChatMode = "paper" | "sources";
+export type ChatStage = "searching" | "rephrasing" | "looking_outside" | "writing";
+export type SelectedPassage = { position: number; quote: string };
+
+export type Source = {
+  /** The 1 in the mark "[C1]" in the answer. */
+  number: number;
+  kind: "paper" | "library" | "arxiv";
+  title: string;
+  paper_id: string | null;
+  arxiv_id: string | null;
+  section: string;
+  page: number | null;
+  position: number | null;
+  quote: string;
+};
+
+export type Turn = {
+  id: string;
+  conversation_id: string;
+  question: string;
+  passage: SelectedPassage | null;
+  mode: ChatMode;
+  status: "writing" | "complete" | "not_found" | "stopped" | "failed";
+  answer: string;
+  sources: Source[];
+  follow_ups: string[];
+  problem: string | null;
+  model: string | null;
+};
+
+export type Conversation = { id: string; title: string; updated_at: string };
+
+export type ChatEvent =
+  | { type: "accepted" | "done"; turn: Turn }
+  | { type: "stage"; stage: ChatStage }
+  | { type: "text"; text: string };
+
+export type SummaryItem = {
+  topic: string;
+  /** Empty when nothing was found about this topic. */
+  text: string;
+  sources: { section: string; page: number; position: number }[];
+};
+export type SummaryPart = {
+  part: string;
+  items: SummaryItem[];
+  /** How many percent of a section the AI has read. */
+  coverage: number;
+  model: string;
+  created_at: string;
+  is_outdated: boolean;
+};
+export type SummarySection = { part: string; title: string; page: number; position: number };
+export type Summary = { parts: SummaryPart[]; sections: SummarySection[] };
 
 export type PaperList = { items: Paper[]; total: number };
 export type AddedPaper = { paper: Paper; already_existed: boolean };
@@ -228,6 +287,62 @@ export function hideTerm(paperId: string, term: string) {
   return sendSignedIn<void>("POST", `/papers/${paperId}/hidden-terms`, { term });
 }
 
+export function listConversations(paperId: string) {
+  return sendSignedIn<{ items: Conversation[] }>("GET", `/papers/${paperId}/conversations`);
+}
+
+export function getConversation(id: string) {
+  return sendSignedIn<Conversation & { turns: Turn[] }>("GET", `/conversations/${id}`);
+}
+
+export function deleteConversation(id: string) {
+  return sendSignedIn<void>("DELETE", `/conversations/${id}`);
+}
+
+type Question = {
+  id: string;
+  conversation_id: string | null;
+  question: string;
+  mode: ChatMode;
+  passage: SelectedPassage | null;
+};
+
+/** Reports the answer while it is being written. Abort the signal to stop it. */
+export async function askQuestion(
+  paperId: string,
+  question: Question,
+  onEvent: (event: ChatEvent) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  const response = await renewIfNeeded(() =>
+    request("POST", `/papers/${paperId}/questions`, question, signal),
+  );
+  const reader = response.body?.pipeThrough(new TextDecoderStream()).getReader();
+  const events = new EventReader();
+  let isDone = false;
+  try {
+    while (reader) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      for (const event of events.read(value)) {
+        onEvent(event);
+        isDone ||= event.type === "done";
+      }
+    }
+  } catch {
+    throw unreachable();
+  }
+  if (!isDone) throw unreachable();
+}
+
+export function getSummary(paperId: string) {
+  return sendSignedIn<Summary>("GET", `/papers/${encodeURIComponent(paperId)}/summary`);
+}
+
+export function summarize(paperId: string, part: string, replace: boolean) {
+  return sendSignedIn<SummaryPart>("POST", `/papers/${paperId}/summary`, { part, replace });
+}
+
 /** Leaves out empty options. */
 function toQuery(options: Record<string, string | number | undefined>): URLSearchParams {
   const query = new URLSearchParams();
@@ -245,14 +360,18 @@ export function isSignedOut(error: unknown): boolean {
 }
 
 /** The access cookie lasts 15 minutes. When it runs out, renew it once and try again. */
-async function sendSignedIn<T>(method: string, path: string, body?: object): Promise<T> {
+async function renewIfNeeded<T>(action: () => Promise<T>): Promise<T> {
   try {
-    return await send<T>(method, path, body);
+    return await action();
   } catch (error) {
     if (!isSignedOut(error)) throw error;
     await renewSession();
-    return send<T>(method, path, body);
+    return action();
   }
+}
+
+function sendSignedIn<T>(method: string, path: string, body?: object): Promise<T> {
+  return renewIfNeeded(() => send<T>(method, path, body));
 }
 
 let renewal: Promise<void> | null = null;
@@ -266,24 +385,39 @@ function renewSession(): Promise<void> {
 }
 
 async function send<T>(method: string, path: string, body?: object): Promise<T> {
+  // Adding a paper can take a while: a large file, or a download from arXiv.
+  const signal = AbortSignal.timeout(path.startsWith("/papers") ? 120_000 : 20_000);
+  const response = await request(method, path, body, signal);
+  if (response.status === 204) return undefined as T;
+  const data: unknown = await response.json().catch(() => null);
+  if (data === null) throw new ApiError(response.status, "BAD_RESPONSE", "Something went wrong. Please try again.");
+  return data as T;
+}
+
+/** Returns the response if it is a good one, and throws an ApiError if not. */
+async function request(
+  method: string,
+  path: string,
+  body: object | undefined,
+  signal: AbortSignal,
+): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {
       method,
       cache: "no-store",
       ...describeBody(body),
-      // Adding a paper can take a while: a large file, or a download from arXiv.
-      signal: AbortSignal.timeout(path.startsWith("/papers") ? 120_000 : 20_000),
+      signal,
     });
   } catch {
-    throw new ApiError(0, "UNREACHABLE", "Cannot reach PaperLens AI. Check your connection and try again.");
+    throw unreachable();
   }
+  if (!response.ok) throw toApiError(response.status, await response.json().catch(() => null));
+  return response;
+}
 
-  if (response.status === 204) return undefined as T;
-  const data: unknown = await response.json().catch(() => null);
-  if (!response.ok) throw toApiError(response.status, data);
-  if (data === null) throw new ApiError(response.status, "BAD_RESPONSE", "Something went wrong. Please try again.");
-  return data as T;
+function unreachable(): ApiError {
+  return new ApiError(0, "UNREACHABLE", "Cannot reach PaperLens AI. Check your connection and try again.");
 }
 
 function describeBody(body?: object): RequestInit {

@@ -146,6 +146,13 @@ def has_ai_consent(user_id: UUID) -> bool:
         return _has_consent(db, user_id)
 
 
+def get_level(user_id: UUID) -> str:
+    """How much the user knows about machine learning. AI answers use it."""
+    with owner_session(user_id) as db:
+        level = db.scalar(select(Profile.proficiency).where(Profile.owner_id == user_id))
+    return level or "intermediate"
+
+
 def _has_consent(db: Session, user_id: UUID) -> bool:
     latest = db.scalar(
         select(ConsentEvent.granted)

@@ -8,6 +8,7 @@ import {
   CircleCheck,
   CircleDot,
   Info,
+  ListTree,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -73,6 +74,12 @@ export function PaperView({ id }: { id: string }) {
                 <Link href={`/library/${paper.id}/read`} className={buttonClass()}>
                   <BookOpenText aria-hidden="true" className="size-4" strokeWidth={1.75} />
                   Read Article
+                </Link>
+              )}
+              {isReadable(paper) && (
+                <Link href={`/library/${paper.id}/summary`} className={buttonClass("secondary")}>
+                  <ListTree aria-hidden="true" className="size-4" strokeWidth={1.75} />
+                  Summary
                 </Link>
               )}
               <PdfLink paperId={paper.id} className={buttonClass("secondary")}>

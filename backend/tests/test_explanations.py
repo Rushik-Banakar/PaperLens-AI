@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import httpx2
 import pytest
-from helpers import FakeParser, add_paper, block
+from helpers import FakeParser, add_paper, allow_ai, block
 
 from app.ai import gateway
 from app.papers import worker
@@ -31,42 +31,9 @@ ANSWER = {
 }
 
 
-class FakeAi:
-    """Answers like Groq. Set "replies" to say what each next call returns."""
-
-    def __init__(self):
-        self.requests, self.replies = [], []
-
-    def handle(self, request):
-        assert request.headers["authorization"] == "Bearer test-key"
-        self.requests.append(json.loads(request.content))
-        reply = self.replies.pop(0) if self.replies else ANSWER
-        if isinstance(reply, Exception):
-            raise reply
-        if isinstance(reply, httpx2.Response):
-            return reply
-        content = reply if isinstance(reply, str) else json.dumps(reply)
-        usage = {"prompt_tokens": 100, "completion_tokens": 50}
-        message = {"choices": [{"message": {"content": content}}], "usage": usage}
-        return httpx2.Response(200, json=message)
-
-    @property
-    def models(self):
-        return [request["model"] for request in self.requests]
-
-
-@pytest.fixture
-def ai(monkeypatch):
-    fake = FakeAi()
-    client = lambda: httpx2.Client(transport=httpx2.MockTransport(fake.handle))  # noqa: E731
-    monkeypatch.setattr(gateway, "new_client", client)
-    return fake
-
-
-def allow_ai(browser, allowed=True):
-    revision = browser.get("/api/v1/me").json()["revision"]
-    change = {"expected_revision": revision, "external_ai_consent": allowed}
-    assert browser.patch("/api/v1/me", json=change).status_code == 200
+@pytest.fixture(autouse=True)
+def default_reply(ai):
+    ai.default = ANSWER
 
 
 @pytest.fixture

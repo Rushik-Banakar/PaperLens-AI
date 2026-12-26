@@ -1,8 +1,8 @@
 # PaperLens AI
 
-PaperLens AI helps you read AI research papers. It will turn a PDF into a clean article and explain technical terms in the context of that paper.
+PaperLens AI helps you read AI research papers. It turns a PDF into a clean article, explains technical terms in the context of that paper, answers questions about it and summarizes it.
 
-**Current stage:** concept explainer. You can create an account, add papers (a PDF or an arXiv link), read them as clean articles, save notes, and get technical terms explained by AI. Chat and summaries are not built yet.
+**Current stage:** all six features of version 1 are built: accounts, adding papers (a PDF or an arXiv link), reading and notes, AI explanations of technical terms, chat with sources, and summaries.
 
 ## How it fits together
 
@@ -17,6 +17,16 @@ The API saves an uploaded PDF in the database. The worker finds it there, lets t
 
 The reader marks technical terms with a word list, without AI. When you ask for an explanation, the API sends the term and a few short passages to a free model at Groq, and saves the answer. This only happens after you allow it in Settings.
 
+For the chat, the worker cuts each paper into passages and turns them into vectors. A question then takes these steps (`backend/app/chat/flow.py`, built with LangGraph):
+
+```text
+search -> weak result? rephrase and search once more
+       -> "Paper + Sources"? also look in your library and on arXiv
+       -> write the answer, live -> keep only citations of passages that were really sent
+```
+
+The search uses two small models that run on your own CPU. Only the question, short parts of the conversation and the best passages go to Groq. arXiv only gets technical terms, never the question.
+
 Everything runs in Docker. Only the web page and the backend can be reached from your computer; the database stays private inside Docker.
 
 ## Run it
@@ -24,7 +34,7 @@ Everything runs in Docker. Only the web page and the backend can be reached from
 You need Docker Desktop.
 
 1. Copy `.env.example` to `.env` and fill in the three secrets. The file shows how to make them.
-   For AI explanations, also set `GROQ_API_KEY` (free, no payment details needed). Without it, everything else works.
+   For explanations, chat and summaries, also set `GROQ_API_KEY` (free, no payment details needed). Without it, everything else works.
 2. Start everything:
 
    ```powershell

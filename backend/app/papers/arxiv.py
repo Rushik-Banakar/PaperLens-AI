@@ -7,7 +7,7 @@ build the address ourselves, so nobody can make the server open other websites.
 import re
 import time
 from dataclasses import dataclass
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urlencode, urljoin, urlsplit
 from xml.etree import ElementTree
 
 import httpx2
@@ -36,6 +36,13 @@ class ArxivPaper:
     authors: list[str]
 
 
+@dataclass(frozen=True)
+class Abstract:
+    arxiv_id: str
+    title: str
+    text: str
+
+
 def read_arxiv_id(text: str) -> str:
     match = LINK.fullmatch(text.strip()) or PLAIN.fullmatch(text.strip())
     if match is None:
@@ -51,6 +58,29 @@ def download(arxiv_id: str) -> ArxivPaper:
     except httpx2.HTTPError:
         raise _unavailable() from None
     return ArxivPaper(arxiv_id, pdf, title, authors)
+
+
+def search(terms: list[str], limit: int) -> list[Abstract]:
+    """Papers about all of these terms. Only the terms are sent, never the user's question."""
+    words = [" ".join(re.findall(r"[^\W_]+", term)) for term in terms]
+    query = {
+        "search_query": " AND ".join(f'all:"{word}"' for word in words if word),
+        "sortBy": "relevance",
+        "max_results": limit,
+    }
+    try:
+        with httpx2.Client(timeout=8, headers={"User-Agent": "PaperLensAI/0.1"}) as client:
+            feed = _get(client, f"https://export.arxiv.org/api/query?{urlencode(query)}")
+        found = []
+        for entry in ElementTree.fromstring(feed).iterfind(f"{ATOM}entry"):
+            title = " ".join((entry.findtext(f"{ATOM}title") or "").split())
+            summary = " ".join((entry.findtext(f"{ATOM}summary") or "").split())
+            match = LINK.fullmatch((entry.findtext(f"{ATOM}id") or "").strip())
+            if match and title and summary:
+                found.append(Abstract(match["id"], title, summary))
+        return found
+    except (httpx2.HTTPError, ElementTree.ParseError):
+        raise _unavailable() from None
 
 
 def _get(client: httpx2.Client, url: str) -> bytes:

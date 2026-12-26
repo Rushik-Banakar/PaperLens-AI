@@ -5,11 +5,14 @@ from sqlalchemy import create_engine
 
 from app.accounts import models as accounts_models  # noqa: F401  (registers the tables on Base)
 from app.ai import models as ai_models  # noqa: F401
+from app.chat import models as chat_models  # noqa: F401
 from app.concepts import models as concepts_models  # noqa: F401
 from app.core.config import get_database_settings
 from app.infrastructure.database import Base
 from app.notes import models as notes_models  # noqa: F401
 from app.papers import models as papers_models  # noqa: F401
+from app.search import models as search_models  # noqa: F401
+from app.summaries import models as summaries_models  # noqa: F401
 
 engine = create_engine(get_database_settings().database_url)
 

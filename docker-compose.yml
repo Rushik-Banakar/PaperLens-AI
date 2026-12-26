@@ -53,7 +53,7 @@ services:
       WEB_ORIGINS: http://localhost:${WEB_PORT:-3000},http://127.0.0.1:${WEB_PORT:-3000}
       # Local development uses http. Set this to "true" when the app runs on https.
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
-      # Optional. Without it, everything except AI explanations works.
+      # Optional. Without it, everything except the AI features works.
       GROQ_API_KEY: ${GROQ_API_KEY:-}
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
@@ -66,7 +66,7 @@ services:
       interval: 10s
       timeout: 10s
       retries: 6
-    mem_limit: 512m
+    mem_limit: 1g  # The search models need about 250 MB.
 
   # Reads uploaded PDFs. A PDF can be malicious, so this container has no network, no
   # passwords and a read-only disk. The worker talks to it through a socket file.
@@ -85,7 +85,8 @@ services:
     mem_limit: 3g
     memswap_limit: 3g
 
-  # Takes waiting papers from the database and has them read by the parser.
+  # Takes waiting papers from the database, has them read by the parser and makes them
+  # searchable.
   worker:
     <<: *fast-dns
     build: ./backend
