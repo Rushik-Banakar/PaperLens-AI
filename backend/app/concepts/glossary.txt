@@ -286,8 +286,8 @@ state-of-the-art | SOTA
 ground truth
 test set | held-out set
 validation set | development set | dev set
-GLUE
-SQuAD
+GLUE | General Language Understanding Evaluation
+SQuAD | Stanford Question Answering Dataset
 FLOPs | floating point operations
 throughput
 latency

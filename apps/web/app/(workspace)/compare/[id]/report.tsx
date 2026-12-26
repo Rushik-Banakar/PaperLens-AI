@@ -11,14 +11,15 @@ import {
   type ComparisonPoint,
   getComparison,
 } from "@/lib/api";
+import { comparisonAsPdf } from "@/lib/comparison-pdf";
 import {
   buildTimeline,
-  comparisonAsMarkdown,
   describeMonth,
   findMissing,
   isShared,
   nameOf,
 } from "@/lib/comparisons";
+import { makePdf } from "@/lib/pdf";
 import { usePolled } from "@/lib/use-polled";
 import { ComparisonTable } from "./comparison-table";
 import { Places } from "./places";
@@ -49,6 +50,8 @@ export function Report({ id }: { id: string }) {
 function ReportBody({ saved }: { saved: Comparison }) {
   const [comparison, setComparison] = useState(saved);
   const { step, isWaiting, problem, write } = useWriting(comparison, setComparison);
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportProblem, setExportProblem] = useState("");
   const { papers, analysis, questions } = comparison;
   const content = analysis?.content;
   const isDeleted = papers.some((paper) => !paper.paper_id);
@@ -56,13 +59,20 @@ function ReportBody({ saved }: { saved: Comparison }) {
   const hasTable = papers.some((paper) => paper.items.length > 0);
   const left = papers.flatMap(({ paper_id }) => paper_id ?? []);
 
-  function download() {
-    const file = new Blob([comparisonAsMarkdown(comparison)], { type: "text/markdown" });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(file);
-    link.download = "paper-comparison.md";
-    link.click();
-    URL.revokeObjectURL(link.href);
+  async function download() {
+    setIsExporting(true);
+    setExportProblem("");
+    try {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(await makePdf(comparisonAsPdf(comparison)));
+      link.download = "paper-comparison.pdf";
+      link.click();
+      URL.revokeObjectURL(link.href);
+    } catch {
+      setExportProblem("The PDF could not be made. Please try again.");
+    } finally {
+      setIsExporting(false);
+    }
   }
 
   return (
@@ -80,9 +90,9 @@ function ReportBody({ saved }: { saved: Comparison }) {
           </Link>
           {analysis && (
             <>
-              <Button look="secondary" onClick={download}>
+              <Button look="secondary" busy={isExporting} onClick={download}>
                 <Download aria-hidden="true" className="size-4" strokeWidth={1.75} />
-                Export Report
+                Export as PDF
               </Button>
               <a href="#questions" className={buttonClass()}>
                 <MessageSquareText aria-hidden="true" className="size-4" strokeWidth={1.75} />
@@ -92,6 +102,7 @@ function ReportBody({ saved }: { saved: Comparison }) {
           )}
         </div>
       </header>
+      <ErrorNote>{exportProblem}</ErrorNote>
 
       {isDeleted && (
         <p className="rounded-md bg-highlight px-3 py-2 text-small">

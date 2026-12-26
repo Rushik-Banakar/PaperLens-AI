@@ -261,7 +261,7 @@ def short_names(titles: list[str]) -> list[str]:
     """ "BERT: Pre-training of ..." is "BERT". Without a colon, the start of the title."""
     names: list[str] = []
     for title in titles:
-        name = title.split(":")[0].strip()
+        name = title.split(": ")[0].strip()
         if not 2 <= len(name) <= 45:
             name = title if len(title) <= 45 else title[:42].rsplit(" ", 1)[0] + "…"
         while name in names:

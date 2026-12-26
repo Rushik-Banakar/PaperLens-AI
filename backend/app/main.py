@@ -10,6 +10,7 @@ from app.api.v1.concepts import router as concepts_router
 from app.api.v1.discovery import router as discovery_router
 from app.api.v1.equations import router as equations_router
 from app.api.v1.figures import router as figures_router
+from app.api.v1.graph import router as graph_router
 from app.api.v1.health import router as health_router
 from app.api.v1.notes import router as notes_router
 from app.api.v1.papers import router as papers_router
@@ -33,3 +34,4 @@ app.include_router(equations_router, prefix="/api/v1")
 app.include_router(figures_router, prefix="/api/v1")
 app.include_router(discovery_router, prefix="/api/v1")
 app.include_router(comparisons_router, prefix="/api/v1")
+app.include_router(graph_router, prefix="/api/v1")

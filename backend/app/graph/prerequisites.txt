@@ -1,0 +1,208 @@
+# What to understand first, written by hand. One concept per line:
+#   concept | needs these first; and these | what it means
+# The names are those of concepts/glossary.txt. The lines must not form a loop (a test checks it).
+
+# Mathematics and statistics
+probability distribution | | Says how likely each possible outcome is. All probabilities together add up to 1.
+conditional probability | probability distribution | How likely something is when you already know that something else happened.
+Gaussian distribution | probability distribution | The bell-shaped distribution: values near the average are common, and far ones are rare.
+dot product | | Multiplies two lists of numbers position by position and adds the results. A large value means that both point in a similar direction.
+matrix multiplication | dot product | Combines two tables of numbers by taking the dot product of each row of the first with each column of the second.
+cosine similarity | dot product | The dot product of two vectors without the effect of their lengths, so only their directions count.
+entropy | probability distribution | How uncertain a distribution is. It is highest when all outcomes are equally likely.
+KL divergence | entropy | Measures how much one probability distribution differs from another.
+mutual information | entropy; conditional probability | How much knowing one thing tells you about another.
+maximum likelihood | probability distribution | Chooses the model settings that make the observed data most probable.
+prior distribution | probability distribution | What you believe about a value before you see the data.
+posterior distribution | prior distribution; conditional probability | What you believe about a value after you have seen the data.
+Bayesian inference | posterior distribution | Updates beliefs with data: it combines a prior with the evidence and gives a posterior.
+latent variable | probability distribution | A value that you cannot observe directly, but that helps to explain the data.
+eigenvalue | matrix multiplication | How strongly a matrix stretches a direction that it does not turn.
+singular value decomposition | matrix multiplication; eigenvalue | Splits a matrix into simple parts, sorted by how much each of them matters.
+principal component analysis | singular value decomposition | Finds the few directions in which the data varies the most.
+time complexity | | How the number of steps grows when the input gets longer.
+Markov chain | conditional probability | A sequence in which the next state depends only on the present one.
+
+# Networks
+neural network | matrix multiplication; activation function | Layers of simple units. Each layer multiplies its input by learned weights and applies a non-linear function.
+activation function | | The non-linear function after a layer. Without it, many layers could do no more than a single one.
+rectified linear unit | activation function | An activation function that keeps positive numbers and turns negative ones into 0.
+GELU | rectified linear unit; Gaussian distribution | A smooth version of ReLU that is common in transformers.
+sigmoid | activation function | Squeezes any number into a value between 0 and 1.
+softmax | probability distribution | Turns a list of numbers into probabilities that add up to 1. The largest number gets the largest share.
+logit | softmax | A raw score of a model, before softmax turns the scores into probabilities.
+hidden state | neural network | The numbers inside a network that hold what it has worked out so far.
+hidden layer | neural network | A layer between the input and the output of a network.
+deep learning | neural network; backpropagation | Learning with networks of many layers, which find useful features by themselves.
+deep neural network | neural network | A neural network with many layers.
+multilayer perceptron | neural network | The basic neural network, in which every unit is connected to all units of the next layer.
+fully connected layer | matrix multiplication | A layer in which every output depends on every input.
+recurrent neural network | neural network; hidden state | Reads a sequence step by step and carries a hidden state from each step to the next.
+long short-term memory | recurrent neural network; gating mechanism | A recurrent network with gates that decide what to keep and what to forget, so it remembers for longer.
+gated recurrent unit | recurrent neural network; gating mechanism | A simpler relative of LSTM with fewer gates.
+gating mechanism | sigmoid | Learned values between 0 and 1 that decide how much information passes through.
+convolution | dot product | Slides a small filter over the input and computes the same dot product at every place.
+convolutional neural network | neural network; convolution | A network built from convolutions. It finds local patterns first and larger ones in deeper layers.
+depthwise separable convolution | convolution | A cheaper convolution in two steps: first each channel alone, then a mix of the channels.
+dilated convolution | convolution | A convolution whose filter skips places, so it sees a wider area at the same cost.
+receptive field | convolution | The part of the input that can influence one output of a network.
+max pooling | convolutional neural network | Makes a feature map smaller by keeping only the largest value of each small area.
+residual connection | neural network | Adds the input of a layer to its output. This makes very deep networks easier to train.
+residual network | residual connection; convolutional neural network | A very deep convolutional network that works because of residual connections.
+graph neural network | neural network | A network for graphs, in which each node learns from its neighbors.
+graph convolutional network | graph neural network; convolution | A graph network in which each node averages over its neighbors with shared weights.
+mixture of experts | neural network; gating mechanism | Many specialized sub-networks. For each input, a gate chooses the few that are used.
+state space model | recurrent neural network | Reads a sequence with a compact state that changes in a simple, linear way.
+autoencoder | encoder; decoder | Learns to press its input into a small code and to rebuild the input from it.
+variational autoencoder | autoencoder; latent variable; KL divergence | An autoencoder whose code is a probability distribution, so it can create new examples.
+generative adversarial network | neural network; loss function | Two networks that compete: one creates examples, and the other tries to spot the fakes.
+diffusion model | neural network; Gaussian distribution | Learns to remove noise step by step, and can then create examples from pure noise.
+encoder | neural network | The part of a model that turns the input into useful numbers.
+decoder | neural network | The part of a model that creates the output from these numbers.
+encoder-decoder | encoder; decoder | An encoder reads the whole input, and a decoder writes the output from what was read.
+sequence-to-sequence | encoder-decoder; token | Turns one sequence into another one, for example a German sentence into an English one.
+sequence transduction | sequence-to-sequence | Another name for turning an input sequence into an output sequence.
+
+# Attention and transformers
+attention mechanism | softmax; dot product | For each position, computes how much every other position matters and mixes their information with these weights.
+query, key and value | attention mechanism | The three roles in attention: the query asks, the keys are compared with it, and the values are what gets mixed.
+attention weight | attention mechanism; softmax | The share, between 0 and 1, that one position gets when attention mixes the values.
+dot-product attention | attention mechanism; query, key and value; dot product | Attention that compares a query with the keys by their dot products.
+scaled dot-product attention | dot-product attention; softmax | Dot-product attention divided by the square root of the key size, so the values stay in a good range.
+additive attention | attention mechanism | Attention that compares a query and a key with a small neural network.
+self-attention | attention mechanism; query, key and value | Attention within one sequence: every word looks at all the words of the same text.
+multi-head attention | self-attention; scaled dot-product attention | Several attentions side by side, each with its own learned view of the input. Their results are combined.
+attention head | multi-head attention | One of the parallel attentions inside multi-head attention.
+cross-attention | attention mechanism; encoder-decoder | Attention from one sequence to another, for example from the output being written to the input text.
+attention mask | attention mechanism | Marks the positions that attention must ignore.
+masked attention | self-attention; attention mask | Self-attention that cannot look at later words, so a model cannot see the words it has to predict.
+positional encoding | embedding | Adds information about the order of the words, which attention alone does not notice.
+rotary position embedding | positional encoding; self-attention | Encodes a position by rotating the queries and keys.
+feed-forward network | neural network | A small network that is applied to each position separately, after the attention.
+layer normalization | neural network | Rescales the values of each example inside a layer, which makes training more stable.
+transformer | multi-head attention; positional encoding; feed-forward network; residual connection; layer normalization; encoder-decoder | A network that processes whole sequences with attention instead of recurrence, so it can work in parallel.
+vision transformer | transformer; image classification | A transformer that reads an image as a sequence of small patches.
+KV cache | masked attention; autoregressive model | Keeps the keys and values of earlier words, so they are not computed again for each new word.
+context window | transformer; token | How many tokens a model can read at once.
+sparse attention | self-attention; time complexity | Attention that looks at only some of the positions, to save time and memory.
+
+# Training
+loss function | probability distribution | Measures how wrong a model is. Training tries to make this number small.
+cross-entropy | loss function; entropy; softmax | A loss for predictions with probabilities. It is large when the correct answer got a small probability.
+gradient descent | loss function | Improves a model in small steps, each in the direction that reduces the loss the most.
+stochastic gradient descent | gradient descent; mini-batch | Gradient descent that uses only a few examples for each step.
+mini-batch | | A small group of training examples that is processed together.
+backpropagation | gradient descent; neural network | Computes how each weight of a network influenced the loss, from the last layer back to the first.
+vanishing gradient | backpropagation | The learning signal becomes too small or too large on its way through many layers or steps.
+gradient clipping | vanishing gradient | Limits the size of the gradients, so that a single step cannot become too large.
+learning rate | gradient descent | How large each training step is.
+learning rate schedule | learning rate | Changes the learning rate during training, for example slower towards the end.
+warmup | learning rate schedule | Starts training with a very small learning rate and increases it step by step.
+momentum | gradient descent | Keeps part of the earlier steps, so training moves on more smoothly.
+optimizer | gradient descent | The method that turns gradients into changes of the weights.
+Adam | optimizer; momentum; stochastic gradient descent | A popular optimizer that adapts the step size for each weight.
+AdamW | Adam; weight decay | Adam with a cleaner way of keeping the weights small.
+weight decay | regularization | Pulls all weights a little towards 0 in every step.
+overfitting | generalization | The model remembers its training examples but does badly on new ones.
+generalization | | How well a model works on examples that it has not seen in training.
+regularization | overfitting | All methods that keep a model from remembering its training data.
+dropout | regularization; neural network | Switches off random units during training, so the network does not depend on single ones.
+label smoothing | cross-entropy; regularization | Teaches a model to be a little less than 100% sure, which often helps on new examples.
+early stopping | overfitting | Ends the training when the results on held-out data stop getting better.
+batch normalization | neural network; mini-batch | Rescales the values inside a network with the average and spread of the present batch.
+contrastive learning | embedding; loss function | Learns by pulling similar examples together and pushing different ones apart.
+teacher forcing | sequence-to-sequence | During training, the model sees the correct earlier words instead of its own.
+
+# Kinds of learning
+supervised learning | loss function | Learning from examples together with their correct answers.
+unsupervised learning | | Learning from data without any answers, for example by finding groups.
+self-supervised learning | supervised learning; unsupervised learning | Makes the answers from the data itself, for example by hiding words and predicting them.
+reinforcement learning | probability distribution | Learning by trying: actions lead to rewards, and the model looks for those with the most reward.
+Markov decision process | Markov chain; reinforcement learning | The usual description of a reinforcement learning problem: states, actions and rewards.
+policy gradient | reinforcement learning; gradient descent | Improves the choice of actions directly with gradients.
+proximal policy optimization | policy gradient | A policy gradient method that keeps each change small, so training stays stable.
+reward model | reinforcement learning; supervised learning | A model that learned from human choices how good an answer is.
+reinforcement learning from human feedback | proximal policy optimization; reward model; large language model | Improves a language model with the preferences of people.
+direct preference optimization | reinforcement learning from human feedback | Learns from human preferences directly, without a separate reward model.
+transfer learning | supervised learning | Uses what a model learned in one task for another task.
+pre-training | self-supervised learning | A first, general training on a lot of data, before the model learns its real task.
+fine-tuning | pre-training; transfer learning | Continues the training of a pre-trained model with examples of the task you need.
+instruction tuning | fine-tuning; large language model | Fine-tuning with many instructions and good answers, so the model learns to follow requests.
+parameter-efficient fine-tuning | fine-tuning | Changes only a small part of a model, or adds a few new weights, to save memory.
+low-rank adaptation | parameter-efficient fine-tuning; matrix multiplication | Fine-tunes a model by training two small matrices beside each large one.
+few-shot learning | supervised learning | Solving a task after seeing only a few examples.
+zero-shot learning | transfer learning | Solving a task without any example of it.
+in-context learning | large language model; few-shot learning | A language model learns a task from the examples in its prompt, without any training.
+multi-task learning | supervised learning | One model learns several tasks at the same time.
+knowledge distillation | supervised learning; softmax | A small model learns to copy the answers of a large one.
+ensemble | generalization | Combines the predictions of several models, which is often better than each of them alone.
+quantization | neural network | Stores the numbers of a model with fewer bits, so it needs less memory.
+
+# Language
+token | | A piece of text that a model reads as one unit: a word or a part of a word.
+vocabulary | token | All the tokens that a model knows.
+tokenization | token; vocabulary | Splits a text into tokens.
+byte-pair encoding | tokenization | Builds a vocabulary by joining the most common pairs of characters again and again.
+WordPiece | tokenization | A way of splitting rare words into known parts, used by BERT.
+SentencePiece | tokenization | A tool that learns a tokenization directly from raw text, for any language.
+embedding | token | A list of numbers that stands for a token. Tokens with a similar use get similar numbers.
+word embedding | embedding | An embedding of a word, learned from the texts in which the word appears.
+word2vec | word embedding | An early method that learns word embeddings by predicting neighboring words.
+GloVe | word embedding | Word embeddings learned from how often words appear together.
+contextual embedding | word embedding; language model | An embedding that depends on the sentence, so "bank" gets different numbers in different texts.
+ELMo | contextual embedding; long short-term memory | Contextual word embeddings from a language model built with LSTMs.
+n-gram | token | A group of n neighboring words or tokens.
+language model | token; conditional probability | Predicts how likely a text is, usually by predicting its next word.
+autoregressive model | language model | Writes one token at a time, and uses everything written so far to choose the next one.
+masked language model | language model; self-supervised learning | Learns to fill in hidden words from the words on both sides.
+next sentence prediction | self-supervised learning | A training task: does the second sentence really follow the first one?
+BERT | transformer; masked language model; pre-training | A pre-trained transformer encoder that reads a text in both directions.
+GPT | transformer; autoregressive model; pre-training | A pre-trained transformer decoder that writes a text word by word.
+T5 | transformer; pre-training | A transformer that treats every language task as turning one text into another.
+large language model | language model; transformer; pre-training | A very large language model that can do many tasks from a written request.
+machine translation | sequence-to-sequence | Translating a text into another language automatically.
+beam search | language model | Keeps the few best beginnings of a text at every step, instead of only the best one.
+greedy decoding | language model | Always takes the most probable next token.
+length penalty | beam search | A correction in beam search, which would otherwise prefer texts that are too short.
+prompt engineering | large language model | Writing the request so that a language model gives a better answer.
+chain-of-thought | prompt engineering | Lets a language model write down its steps before it gives the answer.
+hallucination | large language model | A model states something false as if it were true.
+
+# Retrieval and agents
+information retrieval | | Finding the documents that help with a question.
+TF-IDF | information retrieval | Scores words highly if they are frequent in one document but rare in the others.
+BM25 | TF-IDF | A classic way to rank documents by the words they share with the question.
+semantic search | information retrieval; embedding; cosine similarity | Finds texts with a similar meaning, even if they use other words.
+nearest neighbor search | cosine similarity | Finds the vectors that are closest to a given one.
+vector database | embedding; nearest neighbor search | A database that stores embeddings and quickly finds similar ones.
+dense retrieval | semantic search; nearest neighbor search | Finds passages by comparing learned embeddings of the question and the passages.
+re-ranking | information retrieval | A second, more careful model sorts the first search results again.
+retrieval-augmented generation | large language model; dense retrieval | First finds fitting passages, and then lets a language model answer with their help.
+tool calling | large language model | A language model asks a program to do something, such as a search or a calculation.
+language agent | tool calling; chain-of-thought | A language model that plans steps, uses tools and reacts to their results.
+
+# Classic machine learning
+linear regression | loss function | Predicts a number with a weighted sum of the inputs.
+logistic regression | linear regression; sigmoid | Predicts the probability of a class with a weighted sum and a sigmoid.
+support vector machine | supervised learning; dot product | Separates two classes with the widest possible gap.
+decision tree | supervised learning | Decides with a series of simple questions about the input.
+random forest | decision tree; ensemble | Many different decision trees that vote together.
+gradient boosting | decision tree; ensemble; gradient descent | Adds small trees one after another, and each corrects the mistakes so far.
+clustering | unsupervised learning | Puts similar examples into groups.
+k-means | clustering | Finds k groups by moving their centers until they fit.
+dimensionality reduction | | Describes data with fewer numbers and keeps as much information as possible.
+
+# Vision
+image classification | convolutional neural network | Says what an image shows, by choosing one of several classes.
+object detection | image classification | Finds the objects in an image and marks where they are.
+semantic segmentation | image classification | Gives every single pixel of an image a class.
+
+# Measuring
+BLEU | machine translation; n-gram | Scores a translation by the word groups it shares with translations by people. Higher is better.
+ROUGE | n-gram | Scores a summary by the word groups it shares with summaries by people.
+perplexity | language model; cross-entropy | How surprised a language model is by a text. Lower is better.
+F1 score | | One number that combines two others: how many findings are right, and how many right things are found.
+GLUE | natural language understanding | A collection of nine tests of how well a model understands English.
+SQuAD | question answering | A set of questions about Wikipedia passages, where the answer is a part of the passage.
+natural language understanding | language model | Tasks in which a program must grasp what a text means.
+question answering | natural language understanding | Answering questions that are written in normal language.

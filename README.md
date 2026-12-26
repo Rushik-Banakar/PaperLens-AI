@@ -2,7 +2,7 @@
 
 PaperLens AI helps you read AI research papers. It turns a PDF into a clean article, explains technical terms in the context of that paper, answers questions about it and summarizes it.
 
-**Current stage:** all six features of version 1 are built: accounts, adding papers (a PDF or an arXiv link), reading and notes, AI explanations of technical terms, chat with sources, and summaries. All four features of version 2 are built too: the equation explorer, the figure and table explorer, paper discovery and paper comparison.
+**Current stage:** all six features of version 1 are built: accounts, adding papers (a PDF or an arXiv link), reading and notes, AI explanations of technical terms, chat with sources, and summaries. All four features of version 2 are built too: the equation explorer, the figure and table explorer, paper discovery and paper comparison. Version 3 has begun with the concept graph.
 
 ## How it fits together
 
@@ -34,6 +34,8 @@ The figure explorer sends the picture of a figure or table together with the par
 Paper discovery searches arXiv and OpenAlex, which are free and need no key. It uses no AI service: a small model on this computer orders the results. The search words, or the title of a paper, are sent to these two services only when you ask for it.
 
 Paper comparison puts the summaries of two to five papers side by side and asks the AI what they have in common. Our own code drops statements that do not name a source in at least two papers. It also decides which results can be compared: only those with the same dataset and metric.
+
+The concept graph shows the concepts in your papers and what to understand first. The order comes from a hand-written list (`backend/app/graph/prerequisites.txt`), so it needs no AI. If you ask for more connections, the AI sorts real sentences of a paper that mention two concepts, and the page shows the sentence. You mark what you understand, and the learning path leaves it out.
 
 Everything runs in Docker. Only the web page and the backend can be reached from your computer; the database stays private inside Docker.
 

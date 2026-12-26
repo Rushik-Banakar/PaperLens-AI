@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ComparedPaper, Comparison } from "./api";
+import { comparisonAsPdf } from "./comparison-pdf";
 import {
   buildTimeline,
-  comparisonAsMarkdown,
   describeMonth,
   findMissing,
   isShared,
@@ -96,13 +96,18 @@ it("exports the report", () => {
       },
     ],
   };
-  const text = comparisonAsMarkdown(comparison);
-  expect(text).toContain("| First on arXiv | October 2018 | June 2017 |");
-  expect(text).toContain("| Method | Uses a\\|b. (§3 · p. 2) | This paper was deleted |");
-  expect(text).toContain("| Training data | Not reported | This paper was deleted |");
-  expect(text).toContain("- **Animals:** Both count. (CatNet, §3 · p. 2)");
-  expect(text).not.toContain("## Differences");
-  expect(text).toContain("## Conflicting findings\n\nNone found in the summaries.");
-  expect(text).toContain("- WMT, BLEU: CatNet 28.4 (cannot be compared)");
-  expect(text).toContain("**Who?**\n\nCatNet [1].\n\nSources: [1] CatNet, §3 · p. 2");
+  const report = comparisonAsPdf(comparison);
+  const text = JSON.stringify(report.content);
+  expect(report.pageOrientation).toBe("portrait");
+  expect(text).toContain("https://arxiv.org/abs/1810.00001");
+  expect(text).toContain('"October 2018","June 2017"');
+  expect(text).toContain('["Uses a|b.",{"text":"§3 · p. 2","style":"source"}]');
+  expect(text).toContain("Not reported");
+  expect(text).toContain("This paper was deleted");
+  expect(text).toContain('{"text":"CatNet, §3 · p. 2","style":"source"}');
+  expect(text).not.toContain("Key differences");
+  expect(text).toContain("None found in the summaries.");
+  expect(text).toContain("WMT, BLEU: CatNet 28.4 (cannot be compared)");
+  expect(text).toContain('"CatNet [1]."');
+  expect(text).toContain("[1] CatNet, §3 · p. 2");
 });

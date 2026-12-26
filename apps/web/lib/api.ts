@@ -358,6 +358,54 @@ export type ListedComparison = {
   papers: { title: string; is_deleted: boolean }[];
 };
 
+export type ConceptStatus = "unknown" | "learning" | "understood";
+/** "list": our own list. "paper": a sentence of a paper. "ai": without a source. */
+export type ConnectionOrigin = "list" | "paper" | "ai";
+export type NamedConcept = { key: string; name: string; status: ConceptStatus };
+export type ShownConcept = NamedConcept & { subject: string; is_in_papers: boolean };
+/** For "needs", "first" is what to learn first, and "then" builds on it. */
+export type ShownEdge = {
+  first: string;
+  then: string;
+  kind: "needs" | "related";
+  origin: ConnectionOrigin;
+};
+export type GraphPaper = { paper_id: string; title: string; can_link: boolean };
+export type ConceptGraph = {
+  concepts: ShownConcept[];
+  edges: ShownEdge[];
+  total: number;
+  papers: GraphPaper[];
+  subjects: string[];
+  names: NamedConcept[];
+};
+export type GraphFilters = {
+  around?: string;
+  paper_id?: string;
+  subject?: string;
+  status?: string;
+};
+export type ConceptConnection = {
+  concept: NamedConcept;
+  origin: ConnectionOrigin;
+  proofs: (EquationPlace & { text: string; paper_id: string | null; title: string })[];
+};
+export type LearningPath = {
+  steps: { concept: NamedConcept; reason: string | null; is_certain: boolean }[];
+  skipped: string[];
+  loops: [string, string][];
+};
+export type ConceptDetail = NamedConcept & {
+  subject: string;
+  meaning: string;
+  is_meaning_by_ai: boolean;
+  needs: ConceptConnection[];
+  leads_to: ConceptConnection[];
+  related: ConceptConnection[];
+  papers: (EquationPlace & { paper_id: string; title: string; count: number })[];
+  path: LearningPath;
+};
+
 export type PaperList = { items: Paper[]; total: number };
 export type AddedPaper = { paper: Paper; already_existed: boolean };
 
@@ -616,6 +664,22 @@ export function askAcrossPapers(id: string, question: string) {
   return sendSignedIn<ComparisonQuestion>("POST", `/comparisons/${id}/questions`, { question });
 }
 
+export function getGraph(filters: GraphFilters) {
+  return sendSignedIn<ConceptGraph>("GET", `/graph?${toQuery(filters)}`);
+}
+
+export function getConcept(key: string) {
+  return sendSignedIn<ConceptDetail>("GET", `/graph/concept?${toQuery({ key })}`);
+}
+
+export function setConceptStatus(key: string, status: ConceptStatus) {
+  return sendSignedIn<void>("PUT", "/graph/status", { key, status });
+}
+
+export function findConceptLinks(paper_id: string) {
+  return sendSignedIn<{ found: number }>("POST", "/graph/links", { paper_id });
+}
+
 /** Leaves out empty options. */
 function toQuery(options: Record<string, string | number | undefined>): URLSearchParams {
   const query = new URLSearchParams();
@@ -659,7 +723,7 @@ function renewSession(): Promise<void> {
 
 async function send<T>(method: string, path: string, body?: object): Promise<T> {
   // Adding a paper can take a while: a large file, or a download from arXiv.
-  const signal = AbortSignal.timeout(/^\/(papers|discovery|comparisons)/.test(path) ? 120_000 : 20_000);
+  const signal = AbortSignal.timeout(/^\/(papers|discovery|comparisons|graph)/.test(path) ? 120_000 : 20_000);
   const response = await request(method, path, body, signal);
   if (response.status === 204) return undefined as T;
   const data: unknown = await response.json().catch(() => null);
