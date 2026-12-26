@@ -7,6 +7,7 @@ import {
   CircleAlert,
   CircleCheck,
   CircleDot,
+  Columns3,
   Info,
   ListTree,
   Waypoints,
@@ -81,6 +82,12 @@ export function PaperView({ id }: { id: string }) {
                 <Link href={`/library/${paper.id}/summary`} className={buttonClass("secondary")}>
                   <ListTree aria-hidden="true" className="size-4" strokeWidth={1.75} />
                   Summary
+                </Link>
+              )}
+              {isReadable(paper) && (
+                <Link href={`/compare?papers=${paper.id}`} className={buttonClass("secondary")}>
+                  <Columns3 aria-hidden="true" className="size-4" strokeWidth={1.75} />
+                  Compare
                 </Link>
               )}
               <Link href={`/discover?paper=${paper.id}`} className={buttonClass("secondary")}>

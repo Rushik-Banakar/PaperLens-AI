@@ -300,6 +300,64 @@ export type Related = {
   problems: string[];
 };
 
+/** A place in one of the compared papers, which are numbered 1, 2, ... */
+export type PaperPlace = EquationPlace & { paper: number };
+export type ComparisonPoint = { title: string; text: string; places: PaperPlace[] };
+export type Benchmark = {
+  dataset: string;
+  metric: string;
+  results: { paper: number; value: string }[];
+};
+export type ComparedPaper = {
+  number: number;
+  /** Null after the paper was deleted. */
+  paper_id: string | null;
+  title: string;
+  name: string;
+  authors: string[];
+  arxiv_id: string | null;
+  /** "2017-06", only known for papers from arXiv. */
+  published: string | null;
+  items: SummaryItem[];
+  missing_parts: string[];
+};
+export type ComparisonQuestion = {
+  id: string;
+  question: string;
+  answer: {
+    text: string;
+    was_found: boolean;
+    sources: (PaperPlace & { number: number; quote: string })[];
+    not_cited: number[];
+  };
+  model: string;
+  created_at: string;
+};
+export type Comparison = {
+  id: string;
+  created_at: string;
+  papers: ComparedPaper[];
+  analysis: {
+    content: {
+      similarities: ComparisonPoint[];
+      differences: ComparisonPoint[];
+      conflicts: ComparisonPoint[];
+      benchmarks: Benchmark[];
+      conclusion: ComparisonPoint | null;
+    };
+    model: string;
+    written_at: string;
+    is_outdated: boolean;
+  } | null;
+  questions: ComparisonQuestion[];
+};
+export type ListedComparison = {
+  id: string;
+  created_at: string;
+  is_written: boolean;
+  papers: { title: string; is_deleted: boolean }[];
+};
+
 export type PaperList = { items: Paper[]; total: number };
 export type AddedPaper = { paper: Paper; already_existed: boolean };
 
@@ -308,6 +366,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    /** Seconds until it makes sense to try again, if the server knows. */
+    readonly retryAfter: number | null = null,
   ) {
     super(message);
     this.name = "ApiError";
@@ -531,6 +591,31 @@ export function findRelated(paper: RelatedTo) {
   return sendSignedIn<Related>("GET", `/discovery/related?${toQuery(paper)}`);
 }
 
+export function listComparisons() {
+  return sendSignedIn<{ items: ListedComparison[] }>("GET", "/comparisons");
+}
+
+/** Opens the saved comparison if these papers were already compared. */
+export function startComparison(paperIds: string[]) {
+  return sendSignedIn<Comparison>("POST", "/comparisons", { paper_ids: paperIds });
+}
+
+export function getComparison(id: string) {
+  return sendSignedIn<Comparison>("GET", `/comparisons/${encodeURIComponent(id)}`);
+}
+
+export function deleteComparison(id: string) {
+  return sendSignedIn<void>("DELETE", `/comparisons/${id}`);
+}
+
+export function writeComparison(id: string, replace: boolean) {
+  return sendSignedIn<Comparison>("POST", `/comparisons/${id}/analysis`, { replace });
+}
+
+export function askAcrossPapers(id: string, question: string) {
+  return sendSignedIn<ComparisonQuestion>("POST", `/comparisons/${id}/questions`, { question });
+}
+
 /** Leaves out empty options. */
 function toQuery(options: Record<string, string | number | undefined>): URLSearchParams {
   const query = new URLSearchParams();
@@ -574,7 +659,7 @@ function renewSession(): Promise<void> {
 
 async function send<T>(method: string, path: string, body?: object): Promise<T> {
   // Adding a paper can take a while: a large file, or a download from arXiv.
-  const signal = AbortSignal.timeout(/^\/(papers|discovery)/.test(path) ? 120_000 : 20_000);
+  const signal = AbortSignal.timeout(/^\/(papers|discovery|comparisons)/.test(path) ? 120_000 : 20_000);
   const response = await request(method, path, body, signal);
   if (response.status === 204) return undefined as T;
   const data: unknown = await response.json().catch(() => null);
@@ -629,7 +714,9 @@ function toApiError(status: number, data: unknown): ApiError {
         : "Please check what you entered and try again.";
       return new ApiError(status, data.code, message);
     }
-    return new ApiError(status, String(data.code), String(data.message));
+    const wait = "retry_after" in data ? data.retry_after : null;
+    const retryAfter = typeof wait === "number" ? wait : null;
+    return new ApiError(status, String(data.code), String(data.message), retryAfter);
   }
   // Not from our API: for example, the web server could not reach the backend.
   return new ApiError(status, "UNAVAILABLE", "PaperLens AI is not available right now. Please try again soon.");

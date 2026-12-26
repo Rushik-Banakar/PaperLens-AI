@@ -96,7 +96,7 @@ export function DeletePaperButton({ paper, onDeleted, compact = false }: DeleteP
           <div className="flex flex-col gap-4 p-6">
             <p className="break-words text-secondary">
               “{paper.title}”, its PDF and everything read from it will be deleted. This cannot be
-              undone. Notes you wrote stay in My Notes.
+              undone. Your notes and comparisons keep their text.
             </p>
             <ErrorNote>{problem}</ErrorNote>
             <div className="flex justify-end gap-3">

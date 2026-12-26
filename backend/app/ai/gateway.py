@@ -85,8 +85,12 @@ def ask(
     timeout: float = TIMEOUT,
     max_tokens: int = 1000,
     picture: Picture | None = None,
+    patience: float = 0,
 ) -> tuple[Answer, str]:
-    """Ask for a JSON answer. Returns the checked answer and the name of the model."""
+    """Ask for a JSON answer. Returns the checked answer and the name of the model.
+
+    "patience" is how many seconds to wait for the better model if its free quota is used up.
+    """
 
     def call(model: Model, usage: dict[str, int]) -> Answer:
         if picture and model.can_see:
@@ -110,7 +114,7 @@ def ask(
             text = body["choices"][0]["message"]["content"]
         return answer_type.model_validate_json(repair_backslashes(text))
 
-    return _try_models(user_id, task, call, patience=picture.patience if picture else 0)
+    return _try_models(user_id, task, call, patience=picture.patience if picture else patience)
 
 
 def write(
@@ -302,7 +306,11 @@ def _check_daily_limit(user_id: UUID) -> None:
         count = db.scalar(
             select(func.count())
             .select_from(AiCall)
-            .where(AiCall.owner_id == user_id, AiCall.created_at > func.now() - timedelta(days=1))
+            .where(
+                AiCall.owner_id == user_id,
+                AiCall.created_at > func.now() - timedelta(days=1),
+                AiCall.outcome != "quota",  # Refused at once, so it did not use anything.
+            )
         )
     if count >= CALLS_PER_DAY:
         raise AppError(

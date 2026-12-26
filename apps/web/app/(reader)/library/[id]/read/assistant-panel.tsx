@@ -18,10 +18,11 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { AnswerText } from "@/components/answer-text";
 import { Modal } from "@/components/modal";
 import { Button, buttonClass, ErrorNote, INPUT } from "@/components/ui";
 import type { ChatMode, ChatStage, SelectedPassage, Source, Turn } from "@/lib/api";
-import { describePlace, type Inline, parseAnswer, plainText, turnAsNote } from "@/lib/chat";
+import { describePlace, plainText, turnAsNote } from "@/lib/chat";
 import type { Chat } from "./use-chat";
 
 const STAGES: Record<ChatStage, string> = {
@@ -332,7 +333,7 @@ function TurnView({ turn, stage, onGoTo, onSave, onAgain }: TurnViewProps) {
         )}
         {turn.answer && (
           <div className="flex flex-col gap-2">
-            <Answer text={turn.answer} sources={turn.sources} onGoTo={onGoTo} />
+            <AnswerText text={turn.answer} sources={inPaper} onGoTo={onGoTo} />
           </div>
         )}
         {isWriting && <Working stage={stage} />}
@@ -415,59 +416,6 @@ function OtherPaper({ source }: { source: Source }) {
       {source.number} · arXiv: {source.title}{" "}
       <ExternalLink aria-label="opens in a new tab" className="inline size-3" strokeWidth={1.75} />
     </a>
-  );
-}
-
-type AnswerProps = { text: string; sources: Source[]; onGoTo: (source: Source) => void };
-
-function Answer({ text, sources, onGoTo }: AnswerProps) {
-  function show(part: Inline, index: number) {
-    if (part.kind === "text") return part.text;
-    if (part.kind === "bold") return <strong key={index}>{part.text}</strong>;
-    if (part.kind === "code") {
-      return (
-        <code key={index} className="font-mono text-small">
-          {part.text}
-        </code>
-      );
-    }
-    const source = sources.find(({ number }) => number === part.number);
-    const look = "mx-0.5 rounded bg-highlight px-1 align-super text-[10px] font-medium leading-none";
-    // Sources only become links after the server has checked them.
-    if (source?.kind !== "paper") {
-      return (
-        <span key={index} className={look}>
-          {part.number}
-        </span>
-      );
-    }
-    return (
-      <button
-        key={index}
-        type="button"
-        aria-label={`Source ${part.number}: ${describePlace(source)}`}
-        title={source.quote}
-        onClick={() => onGoTo(source)}
-        className={`${look} hover:bg-line`}
-      >
-        {part.number}
-      </button>
-    );
-  }
-  return parseAnswer(text).map(({ kind, lines }, index) =>
-    kind === "list" ? (
-      <ul key={index} className="flex list-disc flex-col gap-1 pl-5">
-        {lines.map((line, row) => (
-          <li key={row} className="break-words">
-            {line.map(show)}
-          </li>
-        ))}
-      </ul>
-    ) : (
-      <p key={index} className="break-words">
-        {lines.flatMap((line, row) => [row > 0 ? " " : "", ...line.map(show)])}
-      </p>
-    ),
   );
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Columns3,
   Compass,
   LayoutDashboard,
   Library,
@@ -21,6 +22,7 @@ const PAGES: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/library", label: "Research Library", icon: Library },
   { href: "/discover", label: "Discover Papers", icon: Compass },
+  { href: "/compare", label: "Compare Papers", icon: Columns3 },
   { href: "/notes", label: "My Notes", icon: NotebookPen },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
