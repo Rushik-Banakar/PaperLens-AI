@@ -141,6 +141,11 @@ def _load_profile(db: Session, user_id: UUID) -> ProfileResponse:
     )
 
 
+def has_ai_consent(user_id: UUID) -> bool:
+    with owner_session(user_id) as db:
+        return _has_consent(db, user_id)
+
+
 def _has_consent(db: Session, user_id: UUID) -> bool:
     latest = db.scalar(
         select(ConsentEvent.granted)

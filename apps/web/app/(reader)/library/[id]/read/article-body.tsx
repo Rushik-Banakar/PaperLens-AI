@@ -3,7 +3,7 @@
 import { Bookmark } from "lucide-react";
 import { useState } from "react";
 import { PdfLink } from "@/components/pdf-link";
-import { type ArticleBlock, getProfile, type Note } from "@/lib/api";
+import { type ArticleBlock, getProfile, type Note, type TermMark } from "@/lib/api";
 import { groupLists, type Mark, markText, parseTable, type Place } from "@/lib/article";
 
 export const blockId = (position: number) => `block-${position}`;
@@ -12,6 +12,7 @@ type ArticleBodyProps = {
   paperId: string;
   blocks: ArticleBlock[];
   notes: Note[];
+  terms: TermMark[];
   places: Map<string, Place | null>;
   selectedId: string | null;
   onOpenNote: (id: string) => void;
@@ -19,7 +20,7 @@ type ArticleBodyProps = {
 };
 
 export function ArticleBody(props: ArticleBodyProps) {
-  const { paperId, blocks, notes, places, selectedId, onOpenNote, onBookmark } = props;
+  const { paperId, blocks, notes, terms, places, selectedId, onOpenNote, onBookmark } = props;
   const marks = new Map<number, Mark[]>();
   const bookmarks = new Map<number, string>();
   for (const note of notes) {
@@ -29,10 +30,13 @@ export function ArticleBody(props: ArticleBodyProps) {
     else marks.set(place.position, [...(marks.get(place.position) ?? []), { noteId: note.id, ...place }]);
   }
 
+  const termsAt = Map.groupBy(terms, ({ position }) => position);
+
   const text = (block: ArticleBlock) => (
     <MarkedText
       block={block}
       marks={marks.get(block.position) ?? []}
+      terms={termsAt.get(block.position) ?? []}
       selectedId={selectedId}
       onOpenNote={onOpenNote}
     />
@@ -151,16 +155,31 @@ function isNumbered(block: ArticleBlock): boolean {
 type MarkedTextProps = {
   block: ArticleBlock;
   marks: Mark[];
+  terms: TermMark[];
   selectedId: string | null;
   onOpenNote: (id: string) => void;
 };
 
 /** "data-text" must contain exactly the block's text: selections are measured in it. */
-function MarkedText({ block, marks, selectedId, onOpenNote }: MarkedTextProps) {
+function MarkedText({ block, marks, terms, selectedId, onOpenNote }: MarkedTextProps) {
   return (
     <span data-text={block.position}>
-      {markText(block.text, marks).map(({ text, noteId }, index) =>
-        noteId === null ? (
+      {markText(block.text, marks, terms).map(({ text, noteId, term }, index) =>
+        term !== null ? (
+          // useTermHover opens these.
+          <span
+            key={index}
+            data-term={term}
+            role="button"
+            aria-haspopup="dialog"
+            tabIndex={0}
+            className={`cursor-help rounded-sm underline decoration-line-strong decoration-dotted decoration-2 underline-offset-4 hover:bg-highlight hover:decoration-accent ${
+              noteId === null ? "" : "bg-highlight"
+            }`}
+          >
+            {text}
+          </span>
+        ) : noteId === null ? (
           text
         ) : (
           <mark

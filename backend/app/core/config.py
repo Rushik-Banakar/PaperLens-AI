@@ -39,6 +39,16 @@ class AuthSettings(BaseSettings):
         return frozenset(o.strip() for o in self.web_origins.split(",") if o.strip())
 
 
+class AiSettings(BaseSettings):
+    # Optional: without a key, everything except AI features works.
+    groq_api_key: SecretStr | None = None
+
+
+@lru_cache
+def get_ai_settings() -> AiSettings:
+    return AiSettings()
+
+
 @lru_cache
 def get_database_settings() -> DatabaseSettings:
     return DatabaseSettings()

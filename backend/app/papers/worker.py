@@ -16,6 +16,7 @@ from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.concepts.models import Explanation
 from app.infrastructure.database import anonymous_session, owner_session
 from app.papers import problems
 from app.papers.models import Block, BlockPicture, Paper, PaperFile
@@ -126,6 +127,8 @@ def _publish(claim: Claim, result: ReadResult) -> str:
         if paper is None:
             raise Stopped
         db.execute(delete(Block).where(Block.paper_id == paper.id))
+        # They point to passages of the old text.
+        db.execute(delete(Explanation).where(Explanation.paper_id == paper.id))
         _add_blocks(db, paper, result)
         if paper.arxiv_id is None:  # arXiv already told us the right title.
             paper.title = _find_title(result) or paper.title

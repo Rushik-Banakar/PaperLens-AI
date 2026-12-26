@@ -2,7 +2,7 @@
 
 PaperLens AI helps you read AI research papers. It will turn a PDF into a clean article and explain technical terms in the context of that paper.
 
-**Current stage:** reader and notes. You can create an account, add papers (a PDF or an arXiv link), read them as clean articles, and save highlights, bookmarks and notes. AI features are not built yet.
+**Current stage:** concept explainer. You can create an account, add papers (a PDF or an arXiv link), read them as clean articles, save notes, and get technical terms explained by AI. Chat and summaries are not built yet.
 
 ## How it fits together
 
@@ -15,6 +15,8 @@ Browser -> Next.js (apps/web) -> FastAPI (backend) -> PostgreSQL + pgvector
 
 The API saves an uploaded PDF in the database. The worker finds it there, lets the parser read it, and saves the article. A PDF from the internet can be malicious, so the parser has no network and no passwords.
 
+The reader marks technical terms with a word list, without AI. When you ask for an explanation, the API sends the term and a few short passages to a free model at Groq, and saves the answer. This only happens after you allow it in Settings.
+
 Everything runs in Docker. Only the web page and the backend can be reached from your computer; the database stays private inside Docker.
 
 ## Run it
@@ -22,6 +24,7 @@ Everything runs in Docker. Only the web page and the backend can be reached from
 You need Docker Desktop.
 
 1. Copy `.env.example` to `.env` and fill in the three secrets. The file shows how to make them.
+   For AI explanations, also set `GROQ_API_KEY` (free, no payment details needed). Without it, everything else works.
 2. Start everything:
 
    ```powershell

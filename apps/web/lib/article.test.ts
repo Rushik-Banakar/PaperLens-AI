@@ -58,8 +58,8 @@ const MATH = "\u{1d465} is a vector";
 test("counts characters like the backend", () => {
   expect([countCharacters(MATH), MATH.length]).toEqual([13, 14]);
   expect(markText(MATH, [{ noteId: "n", start: 7, end: 13 }])).toEqual([
-    { text: "\u{1d465} is a ", noteId: null },
-    { text: "vector", noteId: "n" },
+    { text: "\u{1d465} is a ", noteId: null, term: null },
+    { text: "vector", noteId: "n", term: null },
   ]);
 });
 
@@ -69,9 +69,17 @@ test("shows overlapping highlights without losing text", () => {
     { noteId: "2", start: 2, end: 6 },
   ]);
   expect(pieces).toEqual([
-    { text: "ab", noteId: "1" },
-    { text: "cdef", noteId: "2" },
+    { text: "ab", noteId: "1", term: null },
+    { text: "cdef", noteId: "2", term: null },
   ]);
+});
+
+test("marks a term that is partly highlighted", () => {
+  const term = { term: "bcd", position: 0, start: 1, end: 4 };
+  const pieces = markText("abcdef", [{ noteId: "1", start: 0, end: 3 }], [term]);
+  expect(pieces.map(({ text }) => text)).toEqual(["a", "bc", "d", "ef"]);
+  expect(pieces.map((piece) => piece.term)).toEqual([null, "bcd", "bcd", null]);
+  expect(pieces.map((piece) => piece.noteId)).toEqual(["1", "1", null, null]);
 });
 
 test("finds a note where it was saved, even if the words appear earlier", () => {

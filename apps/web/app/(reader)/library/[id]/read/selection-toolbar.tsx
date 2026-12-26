@@ -1,22 +1,26 @@
 "use client";
 
-import { Highlighter, NotebookPen } from "lucide-react";
+import { Highlighter, NotebookPen, Sparkles } from "lucide-react";
 import { type RefObject, useEffect, useState } from "react";
 import { countCharacters } from "@/lib/article";
+import { anchorOf, type Subject } from "./use-term-hover";
 
 export type Passage = { position: number; start_offset: number; end_offset: number };
-type Selected = { passage: Passage; top: number; left: number };
+type Selected = { passage: Passage; subject: Subject; top: number; left: number };
 
-const TOOLBAR_WIDTH = 270;
+const TOOLBAR_WIDTH = 300;
+const LONGEST_TO_EXPLAIN = 300; // Characters, like in the backend.
 
 type SelectionToolbarProps = {
   articleRef: RefObject<HTMLElement | null>;
+  onExplain: (subject: Subject) => void;
   onHighlight: (passage: Passage) => void;
   onAddNote: (passage: Passage) => void;
 };
 
 /** Appears below selected text. Must be inside the article, which must be "relative". */
-export function SelectionToolbar({ articleRef, onHighlight, onAddNote }: SelectionToolbarProps) {
+export function SelectionToolbar(props: SelectionToolbarProps) {
+  const { articleRef, onExplain, onHighlight, onAddNote } = props;
   const [selected, setSelected] = useState<Selected | null>(null);
 
   useEffect(() => {
@@ -35,8 +39,9 @@ export function SelectionToolbar({ articleRef, onHighlight, onAddNote }: Selecti
 
   if (!selected) return null;
 
-  function use(action: (passage: Passage) => void) {
-    if (selected) action(selected.passage);
+  const { passage, subject } = selected;
+  function use(action: () => void) {
+    action();
     window.getSelection()?.removeAllRanges();
     setSelected(null);
   }
@@ -52,11 +57,17 @@ export function SelectionToolbar({ articleRef, onHighlight, onAddNote }: Selecti
       style={{ top: selected.top, left: selected.left }}
       className="absolute z-10 flex divide-x divide-line overflow-hidden rounded-md border border-line-strong bg-surface font-sans"
     >
-      <button type="button" className={button} onClick={() => use(onHighlight)}>
+      {countCharacters(subject.term) <= LONGEST_TO_EXPLAIN && (
+        <button type="button" className={button} onClick={() => use(() => onExplain(subject))}>
+          <Sparkles aria-hidden="true" className="size-4" strokeWidth={1.75} />
+          Explain
+        </button>
+      )}
+      <button type="button" className={button} onClick={() => use(() => onHighlight(passage))}>
         <Highlighter aria-hidden="true" className="size-4" strokeWidth={1.75} />
-        Highlight passage
+        Highlight
       </button>
-      <button type="button" className={button} onClick={() => use(onAddNote)}>
+      <button type="button" className={button} onClick={() => use(() => onAddNote(passage))}>
         <NotebookPen aria-hidden="true" className="size-4" strokeWidth={1.75} />
         Add note
       </button>
@@ -87,12 +98,15 @@ function readSelection(article: HTMLElement | null): Selected | null {
   const lines = range.getClientRects();
   const lastLine = lines[lines.length - 1] ?? range.getBoundingClientRect();
   const left = Math.min(lastLine.left - box.left, box.width - TOOLBAR_WIDTH);
+  const position = Number(text.dataset.text);
+  const passage = {
+    position,
+    start_offset: from,
+    end_offset: from + countCharacters(words.trim()),
+  };
   return {
-    passage: {
-      position: Number(text.dataset.text),
-      start_offset: from,
-      end_offset: from + countCharacters(words.trim()),
-    },
+    passage,
+    subject: { term: words.trim(), position, anchor: anchorOf(article, lastLine), passage },
     top: lastLine.bottom - box.top + 8,
     left: Math.max(0, left),
   };

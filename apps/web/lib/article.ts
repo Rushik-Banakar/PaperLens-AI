@@ -1,6 +1,6 @@
 /** Rules for showing an article and finding the user's notes in it. No React here. */
 
-import type { ArticleBlock, Note } from "./api";
+import type { ArticleBlock, Note, TermMark } from "./api";
 
 /** Offsets count whole characters like the backend, so "𝑥" is one and not two. */
 export function countCharacters(text: string): number {
@@ -67,18 +67,19 @@ function matches(block: ArticleBlock, quote: string, start: number): boolean {
 }
 
 export type Mark = { noteId: string; start: number; end: number };
-export type Piece = { text: string; noteId: string | null };
+export type Piece = { text: string; noteId: string | null; term: string | null };
 
-/** Cuts a text at the highlights. Where two overlap, the later one is shown. */
-export function markText(text: string, marks: Mark[]): Piece[] {
-  if (marks.length === 0) return [{ text, noteId: null }];
+/** Cuts a text at highlights and terms. Where two highlights overlap, the later one is shown. */
+export function markText(text: string, marks: Mark[], terms: TermMark[] = []): Piece[] {
+  if (marks.length + terms.length === 0) return [{ text, noteId: null, term: null }];
   const pieces: Piece[] = [];
   Array.from(text).forEach((character, index) => {
-    const mark = marks.findLast(({ start, end }) => start <= index && index < end);
-    const noteId = mark?.noteId ?? null;
+    const isHere = ({ start, end }: { start: number; end: number }) => start <= index && index < end;
+    const noteId = marks.findLast(isHere)?.noteId ?? null;
+    const term = terms.find(isHere)?.term ?? null;
     const last = pieces.at(-1);
-    if (last?.noteId === noteId) last.text += character;
-    else pieces.push({ text: character, noteId });
+    if (last?.noteId === noteId && last.term === term) last.text += character;
+    else pieces.push({ text: character, noteId, term });
   });
   return pieces;
 }

@@ -90,6 +90,26 @@ export type NewNote = Partial<
 
 export type NoteList = { items: Note[]; total: number };
 
+/** A technical term in the article. Offsets count characters, like in notes. */
+export type TermMark = { term: string; position: number; start: number; end: number };
+
+export type Explanation = {
+  id: string;
+  term: string;
+  depth: Proficiency;
+  definition: string;
+  /** Empty when the paper does not say enough. */
+  role: string;
+  example: string;
+  prerequisites: { term: string; reason: string }[];
+  /** Passages that "role" is based on. */
+  evidence: { position: number; page: number; section: string; quote: string }[];
+  model: string;
+  created_at: string;
+};
+
+export type Concepts = { marks: TermMark[]; explanations: Explanation[] };
+
 export type PaperList = { items: Paper[]; total: number };
 export type AddedPaper = { paper: Paper; already_existed: boolean };
 
@@ -184,6 +204,28 @@ export function updateNote(note: Note, body: string) {
 
 export function deleteNote(id: string) {
   return sendSignedIn<void>("DELETE", `/notes/${id}`);
+}
+
+/** Terms to mark in the article, and the explanations that were already made. */
+export function getConcepts(paperId: string) {
+  return sendSignedIn<Concepts>("GET", `/papers/${encodeURIComponent(paperId)}/concepts`);
+}
+
+export function explain(request: {
+  paper_id: string;
+  term: string;
+  position: number | null;
+  depth: Proficiency;
+}) {
+  return sendSignedIn<Explanation>("POST", "/explanations", request);
+}
+
+export function reportExplanation(id: string) {
+  return sendSignedIn<void>("POST", `/explanations/${id}/report`);
+}
+
+export function hideTerm(paperId: string, term: string) {
+  return sendSignedIn<void>("POST", `/papers/${paperId}/hidden-terms`, { term });
 }
 
 /** Leaves out empty options. */

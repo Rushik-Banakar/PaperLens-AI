@@ -8,35 +8,44 @@ import { useSession } from "@/components/session";
 import { buttonClass, ErrorNote, PageLoading } from "@/components/ui";
 import {
   type Article,
+  type Concepts,
   createNote,
+  type Explanation,
   getArticle,
+  getConcepts,
   listNotes,
   type NewNote,
   type Note,
 } from "@/lib/api";
 import { findPlace, splitArticle } from "@/lib/article";
+import { asNote, findSaved, type Known, remember, termKey } from "@/lib/explanations";
 import { describeSource } from "@/lib/papers";
 import { usePolled } from "@/lib/use-polled";
 import { ArticleBody, blockId, FrontMatter } from "./article-body";
 import { ContentsPanel } from "./contents-panel";
+import { ExplanationCard } from "./explanation-card";
 import { NotesPanel } from "./notes-panel";
 import { SelectionToolbar } from "./selection-toolbar";
 import { useReadingPosition } from "./use-reading-position";
+import { type Subject, useTermHover } from "./use-term-hover";
 
-type Loaded = Article & { notes: Note[] };
+type Loaded = Article & { notes: Note[]; concepts: Concepts };
+const NO_CONCEPTS: Concepts = { marks: [], explanations: [] };
 const never = () => false;
 
 export function ReaderPage({ id }: { id: string }) {
   const load = useCallback(async (): Promise<Loaded> => {
-    const [article, notes] = await Promise.all([
+    const [article, notes, concepts] = await Promise.all([
       getArticle(id),
       listNotes({ paper_id: id, limit: 500 }),
+      // The article is still worth reading without marked terms.
+      getConcepts(id).catch(() => NO_CONCEPTS),
     ]);
-    return { ...article, notes: notes.items };
+    return { ...article, notes: notes.items, concepts };
   }, [id]);
   const { value, problem } = usePolled(load, never);
 
-  if (value) return <Reader article={value} savedNotes={value.notes} />;
+  if (value) return <Reader article={value} savedNotes={value.notes} concepts={value.concepts} />;
   if (!problem) return <PageLoading />;
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 px-6">
@@ -50,9 +59,11 @@ export function ReaderPage({ id }: { id: string }) {
 
 const isWide = (pixels: number) => window.matchMedia(`(min-width: ${pixels}px)`).matches;
 
-function Reader({ article, savedNotes }: { article: Article; savedNotes: Note[] }) {
+type ReaderProps = { article: Article; savedNotes: Note[]; concepts: Concepts };
+
+function Reader({ article, savedNotes, concepts }: ReaderProps) {
   const { paper, blocks } = article;
-  const { explainError } = useSession();
+  const { profile, explainError } = useSession();
   const [notes, setNotes] = useState(savedNotes);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
@@ -80,15 +91,64 @@ function Reader({ article, savedNotes }: { article: Article; savedNotes: Note[] 
     }
   }, [linkedNote]);
 
+  const [terms, setTerms] = useState(concepts.marks);
+  const [explanations, setExplanations] = useState<Known[]>(concepts.explanations);
+  const [depth, setDepth] = useState(profile.proficiency ?? "intermediate");
+  const [subject, setSubject] = useState<Subject | null>(null);
+  // A card that opened by hovering closes by itself, until the user clicks in it.
+  const [pinned, setPinned] = useState(false);
+
+  function openCard(next: Subject, how: "hover" | "click") {
+    if (how === "hover" && pinned && subject) return;
+    setPinned(how === "click");
+    setSubject((now) => (isSame(now, next) ? now : next));
+  }
+
+  useTermHover({
+    articleRef,
+    isSaved: (term) => findSaved(explanations, term, depth) !== undefined,
+    canAskAi: profile.external_ai_consent,
+    onOpen: openCard,
+    onLeave: () => {
+      if (!pinned) setSubject(null);
+    },
+  });
+
+  useEffect(() => {
+    if (!subject) return;
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target as Element;
+      if (target.closest("[data-explainer]")) setPinned(true);
+      else if (!target.closest("[data-term]")) setSubject(null);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [subject]);
+
+  async function saveExplanation(explanation: Explanation, inText: boolean): Promise<boolean> {
+    const mark = terms.find(
+      ({ term, position }) => term === subject?.term && position === subject.position,
+    );
+    const place =
+      subject?.passage ??
+      (mark && { position: mark.position, start_offset: mark.start, end_offset: mark.end });
+    const body = asNote(explanation);
+    const note = await add(
+      inText && place ? { kind: "highlight", ...place, body } : { kind: "note", body },
+    );
+    return note !== null;
+  }
+
   useEffect(() => {
     function closeOnEscape(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
+      if (subject) return setSubject(null);
       if (!isWide(1024)) setContentsOpen(false);
       if (!isWide(1280)) setNotesOpen(false);
     }
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, []);
+  }, [subject]);
 
   function goTo(target: number) {
     document.getElementById(blockId(target))?.scrollIntoView();
@@ -193,6 +253,7 @@ function Reader({ article, savedNotes }: { article: Article; savedNotes: Note[] 
               paperId={paper.id}
               blocks={body}
               notes={notes}
+              terms={terms}
               places={places}
               selectedId={selectedId}
               onOpenNote={(id) => openNote({ id })}
@@ -200,12 +261,41 @@ function Reader({ article, savedNotes }: { article: Article; savedNotes: Note[] 
             />
             <SelectionToolbar
               articleRef={articleRef}
+              onExplain={(next) => openCard(next, "click")}
               onHighlight={(passage) => add({ kind: "highlight", ...passage })}
               onAddNote={async (passage) => {
                 const note = await add({ kind: "highlight", ...passage });
                 if (note) openNote(note);
               }}
             />
+            {subject && (
+              <ExplanationCard
+                key={`${subject.position} ${subject.term}`}
+                paperId={paper.id}
+                subject={subject}
+                articleRef={articleRef}
+                depth={depth}
+                explanations={explanations}
+                takeFocus={pinned}
+                onDepth={setDepth}
+                onExplained={(explanation, asked) =>
+                  setExplanations((all) => remember(all, explanation, asked))
+                }
+                onReported={(old) =>
+                  setExplanations((all) => all.filter(({ id }) => id !== old.id))
+                }
+                onHidden={(hidden) => {
+                  setTerms((all) => all.filter(({ term }) => termKey(term) !== termKey(hidden)));
+                  setSubject(null);
+                }}
+                onSave={saveExplanation}
+                onGoTo={(target) => {
+                  setSubject(null);
+                  goTo(target);
+                }}
+                onClose={() => setSubject(null)}
+              />
+            )}
           </article>
         </main>
         {problem && (
@@ -234,4 +324,8 @@ function Reader({ article, savedNotes }: { article: Article; savedNotes: Note[] 
       )}
     </div>
   );
+}
+
+function isSame(a: Subject | null, b: Subject): boolean {
+  return a?.term === b.term && a.position === b.position;
 }

@@ -1,0 +1,294 @@
+# Technical terms that the reader marks. One concept per line: name | other names.
+# Capital letters matter: "Adam" is only found with a capital A, "dropout" in any spelling.
+# Plurals, and hyphens instead of spaces, are found without listing them.
+
+# Attention and transformers
+attention mechanism | attention | attention function
+self-attention | intra-attention
+multi-head attention | multi-headed attention | multi-head self-attention
+scaled dot-product attention
+dot-product attention | multiplicative attention
+additive attention
+cross-attention | encoder-decoder attention
+masked attention | causal attention | masked self-attention
+attention head
+attention weight | attention score
+attention mask | causal mask
+query, key and value
+transformer | transformer model | transformer architecture
+encoder-decoder | encoder-decoder architecture | encoder-decoder structure
+encoder | encoder stack
+decoder | decoder stack
+positional encoding | position encoding | positional embedding | position embedding
+rotary position embedding | RoPE
+feed-forward network | position-wise feed-forward network | feedforward network | feed-forward neural network
+residual connection | skip connection
+layer normalization | LayerNorm | layer norm
+batch normalization | BatchNorm | batch norm
+flash attention | FlashAttention
+sparse attention
+multi-query attention
+grouped-query attention
+KV cache | key-value cache
+context window | context length
+
+# Networks
+neural network | artificial neural network
+deep learning
+deep neural network | DNN
+recurrent neural network | RNN | recurrent network
+long short-term memory | LSTM
+gated recurrent unit | GRU | gated recurrent neural network
+convolutional neural network | CNN | ConvNet | convolutional network
+convolution | convolutional layer
+depthwise separable convolution | separable convolution
+dilated convolution
+max pooling
+average pooling | mean pooling
+multilayer perceptron | multi-layer perceptron | MLP
+fully connected layer | linear layer | dense layer
+hidden state
+hidden layer
+residual network | ResNet
+graph neural network | GNN
+graph convolutional network | GCN
+state space model | SSM
+mixture of experts | mixture-of-experts | MoE
+autoencoder | auto-encoder
+variational autoencoder | VAE
+generative adversarial network | GAN
+diffusion model
+normalizing flow
+vision transformer | ViT
+siamese network
+memory network
+sequence-to-sequence | seq2seq | sequence to sequence learning
+sequence transduction | sequence transduction model
+gating mechanism
+activation function
+rectified linear unit | ReLU
+GELU | Gaussian error linear unit
+softmax | softmax function
+sigmoid | sigmoid function
+logit
+
+# Training
+gradient descent
+stochastic gradient descent | SGD
+backpropagation | back-propagation
+vanishing gradient | exploding gradient | vanishing gradient problem
+gradient clipping
+Adam | Adam optimizer
+AdamW
+optimizer
+momentum
+learning rate
+learning rate schedule | learning rate decay
+warmup | learning rate warmup
+weight decay
+loss function | objective function | training objective
+cross-entropy | cross-entropy loss
+contrastive learning | contrastive loss
+KL divergence | Kullback-Leibler divergence
+regularization
+dropout | residual dropout
+label smoothing
+early stopping
+data augmentation
+overfitting | over-fitting
+underfitting
+hyperparameter | hyper-parameter
+mini-batch | minibatch
+batch size
+epoch
+weight initialization
+weight sharing | parameter sharing | weight tying
+teacher forcing
+curriculum learning
+ablation study | ablation
+inductive bias
+generalization
+end-to-end learning | end-to-end training
+gradient accumulation
+gradient checkpointing
+mixed precision | mixed-precision training
+data parallelism
+model parallelism
+
+# Kinds of learning
+supervised learning
+unsupervised learning
+semi-supervised learning
+self-supervised learning
+reinforcement learning
+reinforcement learning from human feedback | RLHF
+direct preference optimization | DPO
+proximal policy optimization | PPO
+reward model
+policy gradient
+Q-learning
+Markov decision process | MDP
+transfer learning
+multi-task learning
+meta-learning
+few-shot learning | few-shot
+zero-shot learning | zero-shot
+one-shot learning | one-shot
+in-context learning
+active learning
+federated learning
+continual learning | lifelong learning
+catastrophic forgetting
+domain adaptation
+ensemble | ensembling | model averaging
+knowledge distillation | distillation
+pre-training | pretraining | unsupervised pre-training
+fine-tuning | finetuning
+instruction tuning | instruction fine-tuning
+parameter-efficient fine-tuning | PEFT
+low-rank adaptation | LoRA
+adapter layer
+quantization
+pruning
+
+# Language
+natural language processing | NLP
+natural language inference | NLI | textual entailment
+natural language understanding | NLU
+language model | language modeling | language modelling
+large language model | LLM
+masked language model | masked language modeling | masked LM | MLM
+next sentence prediction | NSP
+autoregressive model | autoregressive | auto-regressive
+BERT
+GPT
+ELMo
+T5
+word embedding | word vector
+embedding | learned embedding
+contextual embedding | contextualized word embedding | contextual representation
+word2vec
+GloVe
+tokenization
+token
+byte-pair encoding | BPE
+WordPiece | word-piece
+SentencePiece
+vocabulary
+n-gram
+machine translation | neural machine translation | NMT
+question answering
+sentiment analysis
+named entity recognition | NER
+coreference resolution
+constituency parsing | English constituency parsing
+dependency parsing
+part-of-speech tagging
+text summarization | abstractive summarization
+reading comprehension
+beam search
+greedy decoding
+nucleus sampling | top-p sampling
+top-k sampling
+length penalty
+prompt engineering
+chain-of-thought | chain-of-thought prompting | chain of thought
+hallucination
+bag-of-words
+TF-IDF
+topic model
+
+# Retrieval and agents
+retrieval-augmented generation | RAG
+dense retrieval | dense passage retrieval | DPR
+BM25
+information retrieval
+semantic search
+nearest neighbor search | approximate nearest neighbor | maximum inner product search | MIPS
+vector database
+re-ranking | reranking
+knowledge graph
+knowledge base
+tool calling | function calling
+language agent | LLM agent
+
+# Mathematics and statistics
+dot product | inner product
+cosine similarity
+matrix multiplication
+matrix factorization
+eigenvalue
+singular value decomposition | SVD
+principal component analysis | PCA
+probability distribution
+conditional probability
+maximum likelihood | maximum likelihood estimation | MLE
+Bayesian inference
+prior distribution
+posterior distribution
+latent variable
+latent space
+Gaussian distribution | normal distribution
+expectation maximization | expectation-maximization
+Monte Carlo
+Markov chain
+hidden Markov model | HMM
+conditional random field | CRF
+time complexity | computational complexity
+entropy
+mutual information
+standard deviation
+statistical significance
+confidence interval
+
+# Classic machine learning
+logistic regression
+linear regression
+support vector machine | SVM
+decision tree
+random forest
+gradient boosting
+XGBoost
+k-means | k-means clustering
+k-nearest neighbors | kNN
+naive Bayes
+dimensionality reduction
+feature extraction
+feature engineering
+clustering
+
+# Vision and audio
+computer vision
+image classification
+object detection
+semantic segmentation
+image captioning
+speech recognition | automatic speech recognition | ASR
+feature map
+receptive field
+bounding box
+ImageNet
+
+# Measuring
+BLEU | BLEU score
+ROUGE
+perplexity
+F1 score | F1 | F1-score
+exact match | EM
+top-1 accuracy
+top-5 accuracy | top-5 error
+mean average precision | mAP
+AUC | ROC curve
+cross-validation
+baseline
+benchmark
+state-of-the-art | SOTA
+ground truth
+test set | held-out set
+validation set | development set | dev set
+GLUE
+SQuAD
+FLOPs | floating point operations
+throughput
+latency
+inference time

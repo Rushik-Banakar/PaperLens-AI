@@ -12,7 +12,8 @@ from alembic.config import Config
 from fastapi.testclient import TestClient
 from testcontainers.community.postgres import PostgresContainer
 
-from app.core.config import get_auth_settings, get_database_settings
+from app.ai import gateway
+from app.core.config import get_ai_settings, get_auth_settings, get_database_settings
 from app.infrastructure.database import get_engine
 from app.infrastructure.provision import provision_app_role
 from app.main import app
@@ -22,6 +23,7 @@ APP_PASSWORD = "app-test-password"
 
 
 def clear_caches():
+    get_ai_settings.cache_clear()
     get_auth_settings.cache_clear()
     get_database_settings.cache_clear()
     get_engine.cache_clear()
@@ -32,6 +34,10 @@ def auth_environment(monkeypatch):
     monkeypatch.setenv("JWT_SECRET", "test-secret-that-is-long-enough-123")
     monkeypatch.setenv("WEB_ORIGINS", ORIGIN)
     monkeypatch.setenv("COOKIE_SECURE", "false")
+    # Tests must never use a real key or the real AI service.
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    monkeypatch.setattr(gateway, "new_client", lambda: pytest.fail("Tried to call the AI service"))
+    monkeypatch.setattr(gateway, "_paused_until", {})
     clear_caches()
     yield
     clear_caches()
