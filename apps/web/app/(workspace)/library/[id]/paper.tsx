@@ -1,14 +1,23 @@
 "use client";
 
-import { ArrowLeft, Circle, CircleAlert, CircleCheck, CircleDot, FileText, Info } from "lucide-react";
+import {
+  ArrowLeft,
+  BookOpenText,
+  Circle,
+  CircleAlert,
+  CircleCheck,
+  CircleDot,
+  Info,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import { DeletePaperButton, StatusBadge } from "@/components/paper-list";
+import { PdfLink } from "@/components/pdf-link";
 import { useSession } from "@/components/session";
 import { Button, buttonClass, ErrorNote } from "@/components/ui";
 import { cancelPaper, getPaper, type Paper, type PaperStage, retryPaper } from "@/lib/api";
-import { describeSource, formatDate, formatSize, isBusy } from "@/lib/papers";
+import { describeSource, formatDate, formatSize, isBusy, isReadable } from "@/lib/papers";
 import { usePolled } from "@/lib/use-polled";
 
 export function PaperView({ id }: { id: string }) {
@@ -60,17 +69,17 @@ export function PaperView({ id }: { id: string }) {
             </div>
             <Notice paper={paper} />
             <footer className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
-              <a
-                href={`/api/v1/papers/${paper.id}/pdf`}
-                target="_blank"
-                rel="noreferrer"
-                className={buttonClass("secondary")}
-              >
-                <FileText aria-hidden="true" className="size-4" strokeWidth={1.75} />
+              {isReadable(paper) && (
+                <Link href={`/library/${paper.id}/read`} className={buttonClass()}>
+                  <BookOpenText aria-hidden="true" className="size-4" strokeWidth={1.75} />
+                  Read Article
+                </Link>
+              )}
+              <PdfLink paperId={paper.id} className={buttonClass("secondary")}>
                 Open Original PDF
-              </a>
+              </PdfLink>
               {paper.can_retry && (
-                <Button busy={busy} onClick={() => run(retryPaper)}>
+                <Button look="secondary" busy={busy} onClick={() => run(retryPaper)}>
                   Try Again
                 </Button>
               )}
@@ -97,7 +106,7 @@ function Notice({ paper }: { paper: Paper }) {
     queued: "Your paper is waiting for its turn.",
     processing:
       "This usually takes a few minutes, and longer for the first paper. You can leave this page.",
-    ready: "The article has been read completely. The reading view is coming next.",
+    ready: "The article is ready to read.",
     partial: paper.problem,
     canceled: "Processing was canceled.",
   }[paper.status];

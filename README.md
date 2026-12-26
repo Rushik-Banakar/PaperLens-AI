@@ -2,7 +2,7 @@
 
 PaperLens AI helps you read AI research papers. It will turn a PDF into a clean article and explain technical terms in the context of that paper.
 
-**Current stage:** upload. You can create an account, add papers (a PDF or an arXiv link), follow their processing and manage your library. Reading and AI features are not built yet.
+**Current stage:** reader and notes. You can create an account, add papers (a PDF or an arXiv link), read them as clean articles, and save highlights, bookmarks and notes. AI features are not built yet.
 
 ## How it fits together
 

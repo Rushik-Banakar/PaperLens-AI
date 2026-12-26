@@ -4,7 +4,7 @@ import { Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { deletePaper, type Paper, type PaperStatus } from "@/lib/api";
-import { describeSource, formatDate, STATUS_LABELS } from "@/lib/papers";
+import { describeSource, formatDate, paperLink, STATUS_LABELS } from "@/lib/papers";
 import { Modal } from "./modal";
 import { useSession } from "./session";
 import { Button, ErrorNote } from "./ui";
@@ -35,12 +35,15 @@ export function PaperList({ papers, onDeleted }: PaperListProps) {
         <li key={paper.id} className="flex flex-wrap items-center gap-x-6 gap-y-3 p-4 sm:flex-nowrap">
           <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
             <Link
-              href={`/library/${paper.id}`}
+              href={paperLink(paper)}
               className="line-clamp-2 break-words text-sm font-medium hover:underline"
             >
               {paper.title}
             </Link>
-            <p className="mt-1 truncate text-small text-secondary">{describeSource(paper)}</p>
+            <p className="mt-1 truncate text-small text-secondary">
+              {paper.last_read_at && `${paper.read_percent}% read · `}
+              {describeSource(paper)}
+            </p>
           </div>
           <span className="whitespace-nowrap text-small text-secondary">
             {formatDate(paper.created_at)}
@@ -93,7 +96,7 @@ export function DeletePaperButton({ paper, onDeleted, compact = false }: DeleteP
           <div className="flex flex-col gap-4 p-6">
             <p className="break-words text-secondary">
               “{paper.title}”, its PDF and everything read from it will be deleted. This cannot be
-              undone.
+              undone. Notes you wrote stay in My Notes.
             </p>
             <ErrorNote>{problem}</ErrorNote>
             <div className="flex justify-end gap-3">

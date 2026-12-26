@@ -1,6 +1,13 @@
 "use client";
 
-import { LayoutDashboard, Library, type LucideIcon, PanelLeft, Settings } from "lucide-react";
+import {
+  LayoutDashboard,
+  Library,
+  type LucideIcon,
+  NotebookPen,
+  PanelLeft,
+  Settings,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
@@ -12,6 +19,7 @@ import { Logo, PageLoading } from "./ui";
 const PAGES: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/library", label: "Research Library", icon: Library },
+  { href: "/notes", label: "My Notes", icon: NotebookPen },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -34,7 +42,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
       key={href}
       href={href}
       aria-current={href === currentPage?.href ? "page" : undefined}
-      className={`flex items-center gap-3 rounded-md border px-3 py-2 text-sm font-medium transition-colors ${
+      className={`flex items-center gap-3 rounded-md border px-2 py-2 text-xs font-medium transition-colors md:px-3 md:text-sm ${
         href === currentPage?.href
           ? "border-line bg-background text-ink"
           : "border-transparent text-secondary hover:bg-background hover:text-ink"

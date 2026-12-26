@@ -36,7 +36,59 @@ export type Paper = {
   /** A sentence that explains what went wrong. */
   problem: string | null;
   can_retry: boolean;
+  last_read_at: string | null;
+  /** The block at the top of the screen when the user stopped reading. */
+  read_position: number;
+  read_percent: number;
 };
+
+export type ArticleBlock = {
+  position: number;
+  kind:
+    | "title"
+    | "heading"
+    | "paragraph"
+    | "list_item"
+    | "equation"
+    | "table"
+    | "figure"
+    | "code"
+    | "footnote";
+  level: number | null;
+  text: string;
+  caption: string;
+  page: number;
+  picture: { width: number; height: number } | null;
+};
+
+export type Article = { paper: Paper; blocks: ArticleBlock[] };
+
+export type NoteKind = "highlight" | "bookmark" | "note";
+
+export type Note = {
+  id: string;
+  kind: NoteKind;
+  /** The user's own words. Can be empty for highlights and bookmarks. */
+  body: string;
+  /** Empty when the paper was deleted. */
+  paper_id: string | null;
+  paper_title: string;
+  section: string;
+  page: number | null;
+  position: number | null;
+  start_offset: number | null;
+  end_offset: number | null;
+  quote: string;
+  revision: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type NewNote = Partial<
+  Pick<Note, "body" | "paper_id" | "position" | "start_offset" | "end_offset">
+> & { kind: NoteKind };
+
+export type NoteList = { items: Note[]; total: number };
 
 export type PaperList = { items: Paper[]; total: number };
 export type AddedPaper = { paper: Paper; already_existed: boolean };
@@ -85,10 +137,10 @@ export function importPaper(arxiv: string) {
   return sendSignedIn<AddedPaper>("POST", "/papers/import", { arxiv });
 }
 
-export function listPapers(options: { search?: string; status?: string; limit?: number; offset?: number }) {
-  const query = new URLSearchParams();
-  for (const [name, value] of Object.entries(options)) if (value) query.set(name, String(value));
-  return sendSignedIn<PaperList>("GET", `/papers?${query}`);
+type ListOptions = { search?: string; limit?: number; offset?: number };
+
+export function listPapers(options: ListOptions & { status?: string; sort?: "added" | "read" }) {
+  return sendSignedIn<PaperList>("GET", `/papers?${toQuery(options)}`);
 }
 
 export function getPaper(id: string) {
@@ -105,6 +157,40 @@ export function retryPaper(id: string) {
 
 export function deletePaper(id: string) {
   return sendSignedIn<void>("DELETE", `/papers/${id}`);
+}
+
+export function getArticle(id: string) {
+  return sendSignedIn<Article>("GET", `/papers/${encodeURIComponent(id)}/article`);
+}
+
+export function saveProgress(id: string, position: number, percent: number) {
+  return sendSignedIn<void>("PUT", `/papers/${id}/progress`, { position, percent });
+}
+
+export function listNotes(options: ListOptions & { paper_id?: string; show?: string }) {
+  return sendSignedIn<NoteList>("GET", `/notes?${toQuery(options)}`);
+}
+
+export function createNote(note: NewNote) {
+  return sendSignedIn<Note>("POST", "/notes", note);
+}
+
+export function updateNote(note: Note, body: string) {
+  return sendSignedIn<Note>("PATCH", `/notes/${note.id}`, {
+    expected_revision: note.revision,
+    body,
+  });
+}
+
+export function deleteNote(id: string) {
+  return sendSignedIn<void>("DELETE", `/notes/${id}`);
+}
+
+/** Leaves out empty options. */
+function toQuery(options: Record<string, string | number | undefined>): URLSearchParams {
+  const query = new URLSearchParams();
+  for (const [name, value] of Object.entries(options)) if (value) query.set(name, String(value));
+  return query;
 }
 
 /** A message that is safe to show for anything that was thrown. */

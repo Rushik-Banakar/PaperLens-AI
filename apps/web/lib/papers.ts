@@ -17,6 +17,15 @@ export function isBusy(paper: Paper): boolean {
   return paper.status === "queued" || paper.status === "processing";
 }
 
+export function isReadable(paper: Paper): boolean {
+  return paper.status === "ready" || paper.status === "partial";
+}
+
+/** The article if it can be read, or else the page that shows its processing. */
+export function paperLink(paper: Paper): string {
+  return `/library/${paper.id}${isReadable(paper) ? "/read" : ""}`;
+}
+
 /** Why this file cannot be uploaded, or an empty string if it looks fine. */
 export function findFileProblem(file: { name: string; size: number }): string {
   if (!file.name.toLowerCase().endsWith(".pdf")) return "Please choose a PDF file.";

@@ -6,16 +6,26 @@ import { AddPaperButton } from "@/components/add-paper";
 import { PaperList } from "@/components/paper-list";
 import { useSession } from "@/components/session";
 import { ErrorNote } from "@/components/ui";
-import { listPapers, type PaperList as Papers } from "@/lib/api";
-import { isBusy } from "@/lib/papers";
+import { listPapers, type Paper, type PaperList as Papers } from "@/lib/api";
+import { isBusy, paperLink } from "@/lib/papers";
 import { usePolled } from "@/lib/use-polled";
 
-const loadRecent = () => listPapers({ limit: 5 });
-const hasBusyPaper = (papers: Papers) => papers.items.some(isBusy);
+type Loaded = { added: Papers; read: Papers };
+
+async function loadPapers(): Promise<Loaded> {
+  const [added, read] = await Promise.all([
+    listPapers({ limit: 5 }),
+    listPapers({ sort: "read", limit: 3 }),
+  ]);
+  return { added, read };
+}
+
+const hasBusyPaper = ({ added }: Loaded) => added.items.some(isBusy);
 
 export function Dashboard() {
   const { profile } = useSession();
-  const { value: papers, problem, reload } = usePolled(loadRecent, hasBusyPaper);
+  const { value, problem, reload } = usePolled(loadPapers, hasBusyPaper);
+  const papers = value?.added;
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-8">
       <header className="flex flex-wrap items-center justify-between gap-4">
@@ -25,6 +35,20 @@ export function Dashboard() {
         </div>
         <AddPaperButton />
       </header>
+      <ErrorNote>{problem}</ErrorNote>
+
+      {value && value.read.items.length > 0 && (
+        <section aria-labelledby="reading-heading" className="flex flex-col gap-4">
+          <h2 id="reading-heading" className="text-title">
+            Continue Reading
+          </h2>
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {value.read.items.map((paper) => (
+              <ReadingCard key={paper.id} paper={paper} />
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section aria-labelledby="papers-heading" className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-4">
@@ -37,7 +61,6 @@ export function Dashboard() {
             </Link>
           )}
         </div>
-        <ErrorNote>{problem}</ErrorNote>
         {papers && papers.items.length > 0 && (
           <PaperList papers={papers.items} onDeleted={reload} />
         )}
@@ -52,5 +75,24 @@ export function Dashboard() {
         )}
       </section>
     </div>
+  );
+}
+
+function ReadingCard({ paper }: { paper: Paper }) {
+  return (
+    <li className="rounded-lg border border-line bg-surface hover:border-line-strong">
+      <Link href={paperLink(paper)} className="flex h-full flex-col justify-between gap-4 p-4">
+        <span className="line-clamp-2 break-words text-sm font-medium">{paper.title}</span>
+        <span className="flex items-center gap-3">
+          <span aria-hidden="true" className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
+            <span
+              className="block h-full bg-accent"
+              style={{ width: `${paper.read_percent}%` }}
+            />
+          </span>
+          <span className="text-label text-secondary">{paper.read_percent}% read</span>
+        </span>
+      </Link>
+    </li>
   );
 }
