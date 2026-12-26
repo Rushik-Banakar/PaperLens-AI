@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeft, Maximize2, MessageSquare, NotebookPen, PanelLeft } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PdfLink } from "@/components/pdf-link";
@@ -8,6 +9,7 @@ import { useSession } from "@/components/session";
 import { buttonClass, ErrorNote, PageLoading } from "@/components/ui";
 import {
   type Article,
+  type ArticleBlock,
   type Concepts,
   createNote,
   type Explanation,
@@ -31,7 +33,12 @@ import { NotesPanel } from "./notes-panel";
 import { SelectionToolbar } from "./selection-toolbar";
 import { useChat } from "./use-chat";
 import { useReadingPosition } from "./use-reading-position";
-import { type Subject, useTermHover } from "./use-term-hover";
+import { anchorOf, type Subject, useTermHover } from "./use-term-hover";
+
+// Loaded when it is opened for the first time, because drawing formulas needs a large library.
+const EquationPanel = dynamic(() =>
+  import("./equation-panel").then(({ EquationPanel }) => EquationPanel),
+);
 
 type Loaded = Article & { notes: Note[]; concepts: Concepts };
 const NO_CONCEPTS: Concepts = { marks: [], explanations: [] };
@@ -63,7 +70,7 @@ export function ReaderPage({ id }: { id: string }) {
 
 const isWide = (pixels: number) => window.matchMedia(`(min-width: ${pixels}px)`).matches;
 
-type Side = "assistant" | "notes";
+type Side = "assistant" | "notes" | "equation";
 type ReaderProps = { article: Article; savedNotes: Note[]; concepts: Concepts };
 
 function Reader({ article, savedNotes, concepts }: ReaderProps) {
@@ -79,6 +86,7 @@ function Reader({ article, savedNotes, concepts }: ReaderProps) {
   const [expanded, setExpanded] = useState(false);
   const chat = useChat(paper.id);
   const [askAbout, setAskAbout] = useState<SelectedPassage | null>(null);
+  const [equation, setEquation] = useState<ArticleBlock | null>(null);
   const articleRef = useRef<HTMLElement>(null);
 
   const { front, body } = useMemo(() => splitArticle(blocks, paper.title), [blocks, paper.title]);
@@ -195,6 +203,20 @@ function Reader({ article, savedNotes, concepts }: ReaderProps) {
     }
   }
 
+  function show(panel: Side) {
+    setSide(panel);
+    setLastSide(panel);
+  }
+
+  /** Explains a concept in a card at the equation that needs it. */
+  function openConcept(term: string, { position }: ArticleBlock) {
+    goTo(position);
+    const place = document.getElementById(blockId(position));
+    if (!articleRef.current || !place) return;
+    const anchor = anchorOf(articleRef.current, place.getBoundingClientRect());
+    openCard({ term, position: null, anchor }, "click");
+  }
+
   const panelsOpen = contentsOpen || side !== null;
   return (
     <div className="flex min-h-screen bg-surface">
@@ -291,14 +313,18 @@ function Reader({ article, savedNotes, concepts }: ReaderProps) {
               selectedId={selectedId}
               onOpenNote={(id) => openNote({ id })}
               onBookmark={(target) => add({ kind: "bookmark", position: target })}
+              openEquation={side === "equation" ? (equation?.position ?? null) : null}
+              onExplainEquation={(block) => {
+                setEquation(block);
+                show("equation");
+              }}
             />
             <SelectionToolbar
               articleRef={articleRef}
               onExplain={(next) => openCard(next, "click")}
               onAsk={(passage) => {
                 setAskAbout(passage);
-                setSide("assistant");
-                setLastSide("assistant");
+                show("assistant");
               }}
               onHighlight={(passage) => add({ kind: "highlight", ...passage })}
               onAddNote={async (passage) => {
@@ -358,6 +384,25 @@ function Reader({ article, savedNotes, concepts }: ReaderProps) {
           onClose={() => setSide(null)}
         />
       )}
+      {side === "equation" && equation && (
+        <EquationPanel
+          key={equation.position}
+          paperId={paper.id}
+          block={equation}
+          section={sectionOf(blocks, equation)}
+          canAsk={chat.stage === null}
+          onAsk={(question) => {
+            const passage = { position: equation.position, quote: equation.text.slice(0, 1500) };
+            // If it fails, the user can ask again about the same equation.
+            void chat.ask(question, "paper", passage).then((ok) => ok || setAskAbout(passage));
+            show("assistant");
+          }}
+          onOpenConcept={(term) => openConcept(term, equation)}
+          onGoTo={goTo}
+          onSave={async (body) => (await add({ kind: "note", body })) !== null}
+          onClose={() => setSide(null)}
+        />
+      )}
       {side === "notes" && (
         <NotesPanel
           paperId={paper.id}
@@ -377,6 +422,12 @@ function Reader({ article, savedNotes, concepts }: ReaderProps) {
       )}
     </div>
   );
+}
+
+function sectionOf(blocks: ArticleBlock[], block: ArticleBlock): string {
+  const isBefore = ({ kind, position }: ArticleBlock) =>
+    kind === "heading" && position < block.position;
+  return blocks.findLast(isBefore)?.text ?? "";
 }
 
 function isSame(a: Subject | null, b: Subject): boolean {

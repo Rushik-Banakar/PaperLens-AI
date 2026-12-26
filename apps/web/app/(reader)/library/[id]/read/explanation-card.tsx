@@ -239,7 +239,7 @@ export function ExplanationCard(props: ExplanationCardProps) {
               >
                 This is wrong, write a new one
               </button>
-              {steps.length === 1 && !subject.passage && (
+              {steps.length === 1 && subject.position !== null && !subject.passage && (
                 <button
                   type="button"
                   disabled={busy}

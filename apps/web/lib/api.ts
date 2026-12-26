@@ -169,6 +169,51 @@ export type SummaryPart = {
 export type SummarySection = { part: string; title: string; page: number; position: number };
 export type Summary = { parts: SummaryPart[]; sections: SummarySection[] };
 
+/** Text can have LaTeX between $ signs. Fields called "latex" have only LaTeX. */
+export type EquationPlace = { section: string; page: number; position: number };
+export type EquationExplanation = {
+  /** How the AI read the equation. Empty if it could not. */
+  latex: string;
+  unreadable: string;
+  /** False if the AI only had the text of the PDF. */
+  from_picture: boolean;
+  summary: string;
+  simple: string;
+  intuition: string;
+  symbols: {
+    latex: string;
+    meaning: string;
+    size: string;
+    value: string;
+    place: EquationPlace | null;
+  }[];
+  steps: { title: string; text: string }[];
+  prerequisites: string[];
+};
+export type EquationDerivation = {
+  kind: "derivation" | "definition";
+  note: string;
+  assumptions: string[];
+  /** Steps without a place were added by the AI. */
+  steps: { latex: string; reason: string; place: EquationPlace | null }[];
+  skipped: string;
+};
+export type Numbers = number | number[] | number[][];
+export type ExampleStep = { name: string; label: string; formula: string; value: Numbers };
+export type EquationExample = {
+  about: string;
+  inputs: { name: string; label: string; value: Numbers }[];
+  steps: ExampleStep[];
+};
+type Written = { model: string; created_at: string; is_outdated: boolean };
+export type EquationPart = Written &
+  (
+    | { part: "explanation"; content: EquationExplanation }
+    | { part: "derivation"; content: EquationDerivation }
+    | { part: "example"; content: EquationExample }
+  );
+export type EquationPartName = EquationPart["part"];
+
 export type PaperList = { items: Paper[]; total: number };
 export type AddedPaper = { paper: Paper; already_existed: boolean };
 
@@ -341,6 +386,30 @@ export function getSummary(paperId: string) {
 
 export function summarize(paperId: string, part: string, replace: boolean) {
   return sendSignedIn<SummaryPart>("POST", `/papers/${paperId}/summary`, { part, replace });
+}
+
+/** The parts that were already written. */
+export function getEquation(paperId: string, position: number) {
+  return sendSignedIn<{ parts: EquationPart[] }>("GET", `/papers/${paperId}/equations/${position}`);
+}
+
+export function writeEquationPart(
+  paperId: string,
+  position: number,
+  part: EquationPartName,
+  replace: boolean,
+) {
+  const path = `/papers/${paperId}/equations/${position}`;
+  return sendSignedIn<EquationPart>("POST", path, { part, replace });
+}
+
+export function calculateExample(
+  paperId: string,
+  position: number,
+  inputs: Record<string, Numbers>,
+) {
+  const path = `/papers/${paperId}/equations/${position}/calculate`;
+  return sendSignedIn<ExampleStep[]>("POST", path, { inputs });
 }
 
 /** Leaves out empty options. */

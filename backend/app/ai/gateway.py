@@ -5,9 +5,11 @@ Groq's free plan) and records every call. There is no paid fallback: when the fr
 is used up, the user sees a message instead.
 """
 
+import base64
 import json
 import logging
 import math
+import re
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -42,16 +44,25 @@ DEFAULT_PAUSE = 60  # Seconds, when the provider does not say how long to wait.
 class Model:
     name: str
     options: dict = field(default_factory=dict)
+    can_see: bool = False
 
 
 # The second model is only used when the first one fails.
 MODELS = (
-    Model("qwen/qwen3.8-27b"),
+    Model("qwen/qwen3.8-27b", can_see=True),
     # Without "low", this model can use its whole answer budget on thinking (see POC-03).
     Model("openai/gpt-oss-20b", {"reasoning_effort": "low"}),
 )
 
 _paused_until: dict[str, float] = {}  # Models whose free quota is used up for now.
+
+
+@dataclass(frozen=True)
+class Picture:
+    """A PNG for models that can see. They get these instructions instead of the normal ones."""
+
+    png: bytes
+    instructions: str
 
 
 class _CallFailed(Exception):
@@ -67,18 +78,30 @@ def ask(
     content: str,
     answer_type: type[Answer],
     timeout: float = TIMEOUT,
+    max_tokens: int = 1000,
+    picture: Picture | None = None,
 ) -> tuple[Answer, str]:
     """Ask for a JSON answer. Returns the checked answer and the name of the model."""
 
     def call(model: Model, usage: dict[str, int]) -> Answer:
-        request = _request(model, instructions, content)
+        if picture and model.can_see:
+            data = base64.b64encode(picture.png).decode()
+            parts = [
+                {"type": "text", "text": content},
+                {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{data}"}},
+            ]
+            request = _request(model, picture.instructions, parts)
+        else:
+            request = _request(model, instructions, content)
+        request["max_completion_tokens"] = max_tokens
         request["response_format"] = {"type": "json_object"}
         with new_client() as client:
             response = client.post(URL, json=request, headers=_headers(), timeout=timeout)
         _check_status(model, response)
         body = response.json()
         usage.update(body.get("usage") or {})
-        return answer_type.model_validate_json(body["choices"][0]["message"]["content"])
+        text = body["choices"][0]["message"]["content"]
+        return answer_type.model_validate_json(repair_backslashes(text))
 
     return _try_models(user_id, task, call)
 
@@ -121,6 +144,29 @@ def write(
             raise _CallFailed("invalid_answer")
 
     return _try_models(user_id, task, call, may_try_next=lambda: not has_begun)[1]
+
+
+def can_see(model_name: str) -> bool:
+    return any(model.can_see for model in MODELS if model.name == model_name)
+
+
+def repair_backslashes(text: str) -> str:
+    r"""Models often write "\sqrt" in JSON, where it must be "\\sqrt".
+
+    "\frac" and "\beta" are even worse: JSON reads their first letters as control characters.
+    Nobody needs those in our answers, so before a letter, a single backslash is LaTeX. Only
+    "\n" can really be a new line, so it must be followed by the rest of a command.
+    """
+
+    def repair(match: re.Match) -> str:
+        found = match[0]
+        if found[1] in '"\\/' or re.fullmatch(r"\\u[0-9a-fA-F]{4}", found):
+            return found
+        if found[1] == "n" and not re.fullmatch(r"\\n(?:abla|eq|eg|e|u|mid|i|otin)", found):
+            return found
+        return "\\" + found
+
+    return re.sub(r"\\(?:u[0-9a-fA-F]{4}|[A-Za-z]+|.)", repair, text, flags=re.DOTALL)
 
 
 def check_allowed(user_id: UUID) -> None:
@@ -189,7 +235,7 @@ def _try_models(
     raise _unavailable()
 
 
-def _request(model: Model, instructions: str, content: str) -> dict:
+def _request(model: Model, instructions: str, content: str | list[dict]) -> dict:
     return {
         "model": model.name,
         "messages": [

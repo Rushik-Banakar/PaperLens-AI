@@ -1,10 +1,12 @@
 "use client";
 
-import { Bookmark } from "lucide-react";
+import { Bookmark, Sigma } from "lucide-react";
 import { useState } from "react";
 import { PdfLink } from "@/components/pdf-link";
+import { buttonClass } from "@/components/ui";
 import { type ArticleBlock, getProfile, type Note, type TermMark } from "@/lib/api";
 import { groupLists, type Mark, markText, parseTable, type Place } from "@/lib/article";
+import { equationName } from "@/lib/equations";
 
 export const blockId = (position: number) => `block-${position}`;
 
@@ -17,6 +19,9 @@ type ArticleBodyProps = {
   selectedId: string | null;
   onOpenNote: (id: string) => void;
   onBookmark: (position: number) => void;
+  /** The equation that is open in the equation explorer. */
+  openEquation: number | null;
+  onExplainEquation: (block: ArticleBlock) => void;
 };
 
 export function ArticleBody(props: ArticleBodyProps) {
@@ -92,11 +97,18 @@ export function ArticleBody(props: ArticleBodyProps) {
             );
           }
           case "equation":
+            return (
+              <Equation
+                key={block.position}
+                block={block}
+                paperId={paperId}
+                isOpen={block.position === props.openEquation}
+                onExplain={() => props.onExplainEquation(block)}
+              />
+            );
           case "table":
           case "figure":
-            return (
-              <Figure key={block.position} block={block} paperId={paperId} />
-            );
+            return <Figure key={block.position} block={block} paperId={paperId} />;
           case "code":
             return (
               <pre
@@ -199,6 +211,45 @@ function MarkedText({ block, marks, terms, selectedId, onOpenNote }: MarkedTextP
         ),
       )}
     </span>
+  );
+}
+
+type EquationProps = {
+  block: ArticleBlock;
+  paperId: string;
+  isOpen: boolean;
+  onExplain: () => void;
+};
+
+function Equation({ block, paperId, isOpen, onExplain }: EquationProps) {
+  return (
+    <figure
+      id={blockId(block.position)}
+      data-block={block.position}
+      className={`my-8 scroll-mt-20 rounded-lg border p-3 font-sans ${
+        isOpen ? "border-accent bg-highlight" : "border-transparent"
+      }`}
+    >
+      {block.picture ? (
+        <div className="overflow-x-auto mix-blend-multiply">
+          <Picture block={block} paperId={paperId} size={block.picture} />
+        </div>
+      ) : (
+        <p className="break-words font-mono text-small">{block.text}</p>
+      )}
+      <figcaption className="mt-2 flex justify-end">
+        <button
+          type="button"
+          aria-label={`Explain ${equationName(block)} on page ${block.page}`}
+          aria-pressed={isOpen}
+          onClick={onExplain}
+          className={buttonClass("quiet", "!gap-1.5 !px-2 !py-1 !text-label")}
+        >
+          <Sigma aria-hidden="true" className="size-3.5" strokeWidth={1.75} />
+          {isOpen ? "Open in Equation Explorer" : "Explain this equation"}
+        </button>
+      </figcaption>
+    </figure>
   );
 }
 

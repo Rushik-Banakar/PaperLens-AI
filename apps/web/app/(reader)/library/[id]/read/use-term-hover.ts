@@ -6,7 +6,8 @@ import type { Passage } from "./selection-toolbar";
 /** What to explain, and where the card belongs. */
 export type Subject = {
   term: string;
-  position: number;
+  /** Empty for concepts that do not come from the text. */
+  position: number | null;
   anchor: Anchor;
   /** Set for words the user selected. Empty for marked terms. */
   passage?: Passage;

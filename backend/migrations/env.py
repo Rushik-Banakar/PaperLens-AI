@@ -8,6 +8,7 @@ from app.ai import models as ai_models  # noqa: F401
 from app.chat import models as chat_models  # noqa: F401
 from app.concepts import models as concepts_models  # noqa: F401
 from app.core.config import get_database_settings
+from app.equations import models as equations_models  # noqa: F401
 from app.infrastructure.database import Base
 from app.notes import models as notes_models  # noqa: F401
 from app.papers import models as papers_models  # noqa: F401
