@@ -19,6 +19,7 @@ from app.core.config import get_ai_settings, get_auth_settings, get_database_set
 from app.infrastructure.database import get_engine
 from app.infrastructure.provision import provision_app_role
 from app.main import app
+from app.papers import arxiv
 from app.search import local_models
 
 ORIGIN = "http://localhost:3000"
@@ -41,6 +42,7 @@ def auth_environment(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "test-key")
     monkeypatch.setattr(gateway, "new_client", lambda: pytest.fail("Tried to call the AI service"))
     monkeypatch.setattr(gateway, "_paused_until", {})
+    monkeypatch.setattr(arxiv, "PAUSE", 0)
     models = FakeSearchModels()
     for name in ("count_tokens", "embed_question", "embed_passages", "rate"):
         monkeypatch.setattr(local_models, name, getattr(models, name))

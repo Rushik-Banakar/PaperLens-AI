@@ -9,6 +9,7 @@ import {
   CircleDot,
   Info,
   ListTree,
+  Waypoints,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -82,6 +83,10 @@ export function PaperView({ id }: { id: string }) {
                   Summary
                 </Link>
               )}
+              <Link href={`/discover?paper=${paper.id}`} className={buttonClass("secondary")}>
+                <Waypoints aria-hidden="true" className="size-4" strokeWidth={1.75} />
+                Related Papers
+              </Link>
               <PdfLink paperId={paper.id} className={buttonClass("secondary")}>
                 Open Original PDF
               </PdfLink>

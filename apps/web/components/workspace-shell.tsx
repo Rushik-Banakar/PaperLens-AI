@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Compass,
   LayoutDashboard,
   Library,
   type LucideIcon,
@@ -19,6 +20,7 @@ import { Logo, PageLoading } from "./ui";
 const PAGES: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/library", label: "Research Library", icon: Library },
+  { href: "/discover", label: "Discover Papers", icon: Compass },
   { href: "/notes", label: "My Notes", icon: NotebookPen },
   { href: "/settings", label: "Settings", icon: Settings },
 ];

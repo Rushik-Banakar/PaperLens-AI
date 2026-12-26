@@ -5,6 +5,7 @@ build the address ourselves, so nobody can make the server open other websites.
 """
 
 import re
+import threading
 import time
 from dataclasses import dataclass
 from urllib.parse import urlencode, urljoin, urlsplit
@@ -25,6 +26,10 @@ LINK = re.compile(
     r"(?:[?#].*)?"
 )
 PLAIN = re.compile(rf"(?:arxiv:\s*)?{PAPER_ID}", re.IGNORECASE)
+# arXiv asks for one search at a time and three seconds between them.
+PAUSE = 3
+_query_lock = threading.Lock()
+_next_query = 0.0
 ATOM = "{http://www.w3.org/2005/Atom}"
 
 
@@ -54,10 +59,9 @@ def download(arxiv_id: str) -> ArxivPaper:
     try:
         with httpx2.Client(timeout=15, headers={"User-Agent": "PaperLensAI/0.1"}) as client:
             pdf = _get(client, f"https://arxiv.org/pdf/{arxiv_id}")
-            title, authors = _get_details(client, arxiv_id)
     except httpx2.HTTPError:
         raise _unavailable() from None
-    return ArxivPaper(arxiv_id, pdf, title, authors)
+    return ArxivPaper(arxiv_id, pdf, *_get_details(arxiv_id))
 
 
 def search(terms: list[str], limit: int) -> list[Abstract]:
@@ -68,19 +72,33 @@ def search(terms: list[str], limit: int) -> list[Abstract]:
         "sortBy": "relevance",
         "max_results": limit,
     }
+    found = []
+    for entry in fetch_feed(query).iterfind(f"{ATOM}entry"):
+        title = " ".join((entry.findtext(f"{ATOM}title") or "").split())
+        summary = " ".join((entry.findtext(f"{ATOM}summary") or "").split())
+        match = LINK.fullmatch((entry.findtext(f"{ATOM}id") or "").strip())
+        if match and title and summary:
+            found.append(Abstract(match["id"], title, summary))
+    return found
+
+
+def fetch_feed(query: dict[str, str | int], timeout: float = 8) -> ElementTree.Element:
+    """Ask the arXiv search. Waits for its turn, because arXiv blocks impatient programs."""
+    global _next_query
+    if not _query_lock.acquire(timeout=10):
+        raise _unavailable()
     try:
-        with httpx2.Client(timeout=8, headers={"User-Agent": "PaperLensAI/0.1"}) as client:
+        wait = _next_query - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+        with httpx2.Client(timeout=timeout, headers={"User-Agent": "PaperLensAI/0.1"}) as client:
             feed = _get(client, f"https://export.arxiv.org/api/query?{urlencode(query)}")
-        found = []
-        for entry in ElementTree.fromstring(feed).iterfind(f"{ATOM}entry"):
-            title = " ".join((entry.findtext(f"{ATOM}title") or "").split())
-            summary = " ".join((entry.findtext(f"{ATOM}summary") or "").split())
-            match = LINK.fullmatch((entry.findtext(f"{ATOM}id") or "").strip())
-            if match and title and summary:
-                found.append(Abstract(match["id"], title, summary))
-        return found
+        return ElementTree.fromstring(feed)
     except (httpx2.HTTPError, ElementTree.ParseError):
         raise _unavailable() from None
+    finally:
+        _next_query = time.monotonic() + PAUSE
+        _query_lock.release()
 
 
 def _get(client: httpx2.Client, url: str) -> bytes:
@@ -109,14 +127,13 @@ def _get(client: httpx2.Client, url: str) -> bytes:
     raise _unavailable()
 
 
-def _get_details(client: httpx2.Client, arxiv_id: str) -> tuple[str | None, list[str]]:
+def _get_details(arxiv_id: str) -> tuple[str | None, list[str]]:
     """The title and authors are nice to have, so a problem here does not stop the import."""
     try:
-        feed = _get(client, f"https://export.arxiv.org/api/query?id_list={arxiv_id}")
-        entry = ElementTree.fromstring(feed).find(f"{ATOM}entry")
+        entry = fetch_feed({"id_list": arxiv_id}, timeout=15).find(f"{ATOM}entry")
         title = " ".join(entry.findtext(f"{ATOM}title").split())
         names = [name.text.strip() for name in entry.iterfind(f"{ATOM}author/{ATOM}name")]
-    except (AppError, httpx2.HTTPError, ElementTree.ParseError, AttributeError):
+    except (AppError, AttributeError):
         return None, []
     return title or None, names
 

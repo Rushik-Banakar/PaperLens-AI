@@ -263,6 +263,43 @@ export type FigureContent = {
   questions: FigureQuestion[];
 };
 
+export type SearchDomain = "all" | "learning" | "language" | "vision" | "retrieval";
+export type SearchFilters = {
+  domain: SearchDomain;
+  source: "arxiv" | "openalex" | null;
+  year_from: number | null;
+  only_open: boolean;
+};
+export type FoundPaper = {
+  title: string;
+  authors: string[];
+  author_count: number;
+  year: number | null;
+  venue: string;
+  abstract: string;
+  /** A sentence from the abstract that fits the search. */
+  reason: string;
+  sources: ("arxiv" | "openalex")[];
+  arxiv_id: string | null;
+  openalex_id: string | null;
+  citations: number | null;
+  is_open: boolean;
+  link: string;
+  /** The user's own copy. */
+  paper_id: string | null;
+};
+export type FoundPapers = { papers: FoundPaper[]; problems: string[]; has_more: boolean };
+export type RelatedTo = { paper_id: string } | { openalex_id: string } | { arxiv_id: string };
+export type Related = {
+  title: string;
+  foundations: FoundPaper[];
+  references: FoundPaper[];
+  cited_by: FoundPaper[];
+  similar: FoundPaper[];
+  reference_count: number;
+  problems: string[];
+};
+
 export type PaperList = { items: Paper[]; total: number };
 export type AddedPaper = { paper: Paper; already_existed: boolean };
 
@@ -480,6 +517,20 @@ export function askAboutFigure(paperId: string, position: number, question: stri
   return sendSignedIn<FigureQuestion>("POST", path, { question });
 }
 
+export function searchPapers(question: string, filters: SearchFilters, page: number) {
+  return sendSignedIn<FoundPapers>("POST", "/discovery/search", { question, ...filters, page });
+}
+
+/** OpenAlex does not always know that a paper is also on arXiv. */
+export function findArxivCopy(title: string, first_author: string) {
+  const body = { title, first_author };
+  return sendSignedIn<{ arxiv_id: string | null }>("POST", "/discovery/arxiv-copy", body);
+}
+
+export function findRelated(paper: RelatedTo) {
+  return sendSignedIn<Related>("GET", `/discovery/related?${toQuery(paper)}`);
+}
+
 /** Leaves out empty options. */
 function toQuery(options: Record<string, string | number | undefined>): URLSearchParams {
   const query = new URLSearchParams();
@@ -523,7 +574,7 @@ function renewSession(): Promise<void> {
 
 async function send<T>(method: string, path: string, body?: object): Promise<T> {
   // Adding a paper can take a while: a large file, or a download from arXiv.
-  const signal = AbortSignal.timeout(path.startsWith("/papers") ? 120_000 : 20_000);
+  const signal = AbortSignal.timeout(/^\/(papers|discovery)/.test(path) ? 120_000 : 20_000);
   const response = await request(method, path, body, signal);
   if (response.status === 204) return undefined as T;
   const data: unknown = await response.json().catch(() => null);
