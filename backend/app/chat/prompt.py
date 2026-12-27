@@ -12,6 +12,15 @@ FOLLOW_UPS = "\n---"
 MARK = re.compile(r"\[C(\d+)\]")
 # The model sometimes writes [C1, C2] or 【C1】 instead of [C1][C2].
 MARK_GROUP = re.compile(r"[\[【]\s*(C\d+(?:\s*[,;]\s*C?\d+)*)\s*[\]】]")
+# The model sometimes says that the answer is missing, but forgets to write NOT_FOUND.
+SAYS_MISSING = re.compile(
+    r"\b(?:passages?|paper|text|authors?|excerpts?)\b[^.!?\n]{0,60}?\b(?:do|does|did) not\b"
+    r"[^.!?\n]{0,40}?\b(?:contain|include|mention|provide|report|specify|state|give)\b"
+    r"|\b(?:is|are) not (?:\w+ly )?"
+    r"(?:given|included|mentioned|provided|reported|specified|stated)\b"
+    r"[^.!?\n]{0,30}\b(?:passages?|paper|text)\b",
+    re.I,
+)
 # What a removed mark leaves behind: "fast ." or two spaces.
 LEFT_OVER_SPACE = re.compile(r" +(?=[.,;:!?](?:\s|$))|(?<= ) +")
 
@@ -122,7 +131,10 @@ class AnswerReader:
 
     @property
     def was_found(self) -> bool:
-        return not self._all.lstrip().startswith(NOT_FOUND)
+        if self._all.lstrip().startswith(NOT_FOUND):
+            return False
+        first_sentence = re.split(r"(?<=[.!?])\s", self.answer, maxsplit=1)[0]
+        return not SAYS_MISSING.search(first_sentence)
 
     @property
     def answer(self) -> str:

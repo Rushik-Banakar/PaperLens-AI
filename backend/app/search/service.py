@@ -1,7 +1,8 @@
 """Find the passages that answer a question (hybrid search, see ADR-016)."""
 
+import re
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from uuid import UUID
 
 from sqlalchemy import Text, cast, func, select
@@ -15,9 +16,11 @@ from app.search.indexer import VERSION
 from app.search.models import StoredPassage
 
 CANDIDATES = 20  # From each kind of search.
-RATED = 12
+RATED = 20  # Tables with results are often far down in both kinds of search.
 RATING_SECONDS = 4
 RANK_CONSTANT = 60  # The usual value for reciprocal rank fusion.
+TABLES = 2  # Places for tables that the best passages mention.
+TABLE_MENTION = re.compile(r"\btable\s+(\d+)", re.I)
 
 
 @dataclass(frozen=True)
@@ -51,17 +54,43 @@ def search(user_id: UUID, paper_ids: list[UUID], question: str, limit: int) -> l
     if scores is not None:
         rated = [Hit(**(vars(h) | {"score": s})) for h, s in zip(hits, scores, strict=True)]
         hits = sorted(rated, key=lambda hit: -hit.score)
-    return hits[:limit]
+    return add_tables(user_id, question, hits, limit)
+
+
+def add_tables(user_id: UUID, question: str, hits: list[Hit], limit: int) -> list[Hit]:
+    """The best hits. The last ones make room for the tables that the first three talk about.
+
+    A text says "Table 2 shows our results", but the numbers are only in the table. Both kinds of
+    search and the ranking model rate a table low, because it has almost no words.
+    """
+    numbers = {n for hit in hits[:3] for n in TABLE_MENTION.findall(hit.text)}
+    if not numbers:
+        return hits[:limit]
+    any_word = _any_word(question)
+    with owner_session(user_id) as db:
+        rows = db.execute(
+            select(*_columns())
+            .where(
+                StoredPassage.owner_id == user_id,
+                StoredPassage.paper_id.in_({hit.paper_id for hit in hits[:3]}),
+                StoredPassage.text.op("~*")(rf"^table\s+({'|'.join(sorted(numbers))})\s*[:.]"),
+            )
+            .order_by(func.ts_rank_cd(StoredPassage.words, any_word).desc(), StoredPassage.id)
+            .limit(TABLES)
+        ).all()
+    kept = {hit.id for hit in hits[: limit - TABLES]}
+    tables = [Hit(**row._mapping) for row in rows if row.id not in kept]
+    added = {table.id for table in tables}
+    best = [hit for hit in hits if hit.id not in added][: limit - len(tables)]
+    return best + [replace(table, score=best[-1].score) for table in tables]
 
 
 def find(user_id: UUID, paper_ids: list[UUID], question: str, limit: int) -> list[Hit]:
     """Search by meaning and by words, and prefer passages that are high in both lists."""
     vector = local_models.embed_question(question)
-    # Any of the words may match. Asking for all of them finds nothing for real questions.
-    all_words = cast(func.plainto_tsquery("english", question), Text)
-    any_word = cast(func.replace(func.replace(all_words, "&", "|"), "<->", "|"), TSQUERY)
+    any_word = _any_word(question)
     in_scope = (StoredPassage.owner_id == user_id, StoredPassage.paper_id.in_(paper_ids))
-    columns = [getattr(StoredPassage, name) for name in Hit.__dataclass_fields__ if name != "score"]
+    columns = _columns()
     with owner_session(user_id) as db:
         by_meaning = db.execute(
             select(*columns)
@@ -86,6 +115,16 @@ def find(user_id: UUID, paper_ids: list[UUID], question: str, limit: int) -> lis
     return best[:limit]
 
 
+def _any_word(question: str):
+    """Any of the words may match. Asking for all of them finds nothing for real questions."""
+    all_words = cast(func.plainto_tsquery("english", question), Text)
+    return cast(func.replace(func.replace(all_words, "&", "|"), "<->", "|"), TSQUERY)
+
+
+def _columns() -> list:
+    return [getattr(StoredPassage, name) for name in Hit.__dataclass_fields__ if name != "score"]
+
+
 def find_for_topics(
     user_id: UUID, paper_id: UUID, queries: Iterable[str], max_characters: int
 ) -> list[Hit]:
@@ -104,10 +143,9 @@ def find_for_topics(
 
 def load_passages(user_id: UUID, paper_id: UUID) -> list[Hit]:
     """All passages of a paper in reading order."""
-    columns = [getattr(StoredPassage, name) for name in Hit.__dataclass_fields__ if name != "score"]
     with owner_session(user_id) as db:
         rows = db.execute(
-            select(*columns)
+            select(*_columns())
             .where(StoredPassage.owner_id == user_id, StoredPassage.paper_id == paper_id)
             .order_by(StoredPassage.position, StoredPassage.id)
         ).all()

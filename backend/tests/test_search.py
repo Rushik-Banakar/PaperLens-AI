@@ -71,6 +71,21 @@ def test_tables_and_captions():
     assert [p.text for p in passages] == ["before", "Table 1: Scores\n| a | b |", "Figure 1: A cat"]
 
 
+def test_every_part_of_a_long_table_has_the_caption_and_the_column_names():
+    rows = [f"| model{i} | {i} |" for i in range(200)]
+    table = "\n".join(["| Model | Score |", "|----------|-------|", *rows])
+    passages = cut(("table", table, "Table 1: Scores"))
+    start = "Table 1: Scores\n| Model | Score |\n|---|---|\n"
+    assert len(passages) > 1
+    assert all(p.text.startswith(start) and len(p.text.split()) <= 350 for p in passages)
+    assert "\n".join(p.text.removeprefix(start) for p in passages).split("\n") == rows
+
+
+def test_a_table_with_a_very_long_row_is_still_cut():
+    passages = cut(("table", "| a |\n|---|\n| " + "word " * 900 + "|", ""))
+    assert all(len(p.text.split()) <= 350 for p in passages)
+
+
 def test_reference_marks_are_not_sent():
     assert for_prompt("As shown [12, 3] in [4–6] by\nA [1].") == "As shown in by A."
 
@@ -111,6 +126,36 @@ def test_a_question_finds_the_right_passage(ada, user_id):
     # The references are not searchable.
     assert len(service.search(user_id, [paper_id], "cats 1999", 5)) == 2
     assert service.search(user_id, [paper_id], "the of and '&|<->' :*", 5) != []
+
+
+def test_a_table_comes_with_the_text_that_mentions_it(ada, user_id, monkeypatch):
+    others = [
+        part
+        for i in range(8)
+        for part in (block("heading", f"{i} X", level=1), block(text=f"Dogs sleep well {i}."))
+    ]
+    article = {
+        "method": "structured",
+        "blocks": [
+            block("heading", "1 Results", level=1),
+            block(text="Table 2 shows how long dogs sleep."),
+            block("table", "| x | 7 |", caption="Table 2: Hours"),
+            block("table", "| y | 8 |", caption="Table 20: Other"),
+            *others,
+        ],
+    }
+    paper_id = add_ready_paper(ada, article)
+    index_all()
+    # Like the real model, which rates tables low.
+    monkeypatch.setattr(
+        local_models,
+        "rate",
+        lambda _, texts, __: [("shows" in t) - 9.0 * ("|" in t) for t in texts],
+    )
+    hits = service.search(user_id, [paper_id], "How long do dogs sleep?", 4)
+    assert len(hits) == 4
+    assert hits[0].text == "Table 2 shows how long dogs sleep."
+    assert [hit.text for hit in hits if "|" in hit.text] == ["Table 2: Hours\n| x | 7 |"]
 
 
 def test_without_time_for_rating_the_first_order_stays(ada, user_id, monkeypatch):

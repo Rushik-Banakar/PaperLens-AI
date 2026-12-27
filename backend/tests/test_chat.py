@@ -327,3 +327,20 @@ def test_marks_in_other_styles():
         "A [C2] b [C1][C3] c [12]",
         [1, 2, 3],
     )
+
+
+@pytest.mark.parametrize(
+    ("answer", "found"),
+    [
+        ("The provided passages do not contain a score for this dataset.", False),
+        ("The paper does not report results with Adam. They use SGD [C1].", False),
+        ("The value is not explicitly stated in the text.", False),
+        ("No, the authors do not use dropout [C1].", True),
+        ("They do not include a bias term [C2].", True),
+        ("The score is 28.4 [C1]. The paper does not mention the cost.", True),
+    ],
+)
+def test_a_missing_answer_is_recognized_without_the_marker(answer, found):
+    reader = AnswerReader()
+    reader.feed(answer)
+    assert reader.was_found is found

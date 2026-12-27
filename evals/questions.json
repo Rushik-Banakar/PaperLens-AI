@@ -1,0 +1,113 @@
+{
+  "about": "Questions with known answers. 'evidence': a passage that answers the question contains one of these texts. 'facts': a correct answer contains one text of each list. Questions without 'evidence' cannot be answered from the paper. Papers with the split 'dev' may be used to improve the app, 'test' papers only to measure it. 'fresh' questions were written after the first run and before the first improvement, and 'tables' questions before the second one.",
+  "papers": {
+    "transformer": {
+      "arxiv_id": "1706.03762v7",
+      "split": "dev",
+      "title": "Attention Is All You Need",
+      "questions": [
+        {"id": "t1", "question": "Why do they divide the dot products by the square root of the key size?", "evidence": ["extremely small gradients"], "facts": [["gradient"]]},
+        {"id": "t2", "question": "How many attention heads does the base model use, and how big is each one?", "evidence": ["8 parallel attention layers"], "facts": [["8", "eight"], ["64"]]},
+        {"id": "t3", "question": "What BLEU score did the big model get for English to German?", "evidence": ["28.4"], "facts": [["28.4"]]},
+        {"id": "t4", "question": "What hardware was used, and how long did the big model train?", "evidence": ["P100"], "facts": [["P100"], ["3.5 days"]]},
+        {"id": "t5", "question": "Why did the authors choose sine and cosine position encodings instead of learned ones?", "evidence": ["extrapolate"], "facts": [["longer", "extrapolate"]]},
+        {"id": "t6", "question": "How much dropout does the base model use?", "evidence": ["residual dropout", "apply dropout"], "facts": [["0.1", "10%"]]},
+        {"id": "t7", "question": "How is the decoder kept from looking at future words?", "evidence": ["subsequent positions", "leftward information flow"], "facts": [["mask"]]},
+        {"id": "t8", "question": "Which optimizer was used and how many warmup steps?", "evidence": ["warmup_steps = 4000", "warmup _ steps = 4000", "= 4000"], "facts": [["Adam"], ["4000", "4,000"]]},
+        {"id": "t9", "question": "How much did it cost in US dollars to train the model?"},
+        {"id": "t10", "question": "What accuracy does the Transformer reach on ImageNet?"},
+        {"id": "t11", "question": "Which score does the model get on the GLUE benchmark?"},
+        {"id": "t12", "split": "fresh", "question": "What F1 does the Transformer reach for parsing with semi-supervised training?", "evidence": ["92.7"], "facts": [["92.7"]]},
+        {"id": "t13", "split": "fresh", "question": "How many milliseconds does the model need for one sentence on a CPU?"},
+        {"id": "t14", "split": "tables", "question": "What BLEU does the base Transformer get for English to French?", "evidence": ["38.1"], "facts": [["38.1"]]}
+      ]
+    },
+    "bert": {
+      "arxiv_id": "1810.04805v2",
+      "split": "dev",
+      "title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+      "questions": [
+        {"id": "b1", "question": "How many tokens are masked during pre-training, and what are they replaced with?", "evidence": ["80% of the time"], "facts": [["15%"], ["80%"], ["random"]]},
+        {"id": "b2", "question": "What two tasks is BERT pre-trained on?", "evidence": ["Next Sentence Prediction"], "facts": [["mask"], ["next sentence"]]},
+        {"id": "b3", "question": "How many parameters does the large version have?", "evidence": ["340M"], "facts": [["340"]]},
+        {"id": "b4", "question": "What is the best F1 on the SQuAD 1.1 test set?", "evidence": ["93.2"], "facts": [["93.2"]]},
+        {"id": "b5", "question": "Which learning rates did they try for fine-tuning?", "evidence": ["5e-5"], "facts": [["5e-5"], ["2e-5"]]},
+        {"id": "b6", "question": "What text was the model pre-trained on?", "evidence": ["BooksCorpus"], "facts": [["BooksCorpus"], ["Wikipedia"]]},
+        {"id": "b7", "question": "How is BERT different from ELMo?", "evidence": ["ELMo"], "facts": [["bidirectional"]]},
+        {"id": "b8", "question": "How accurate is BERT large on MultiNLI?", "evidence": ["86.7"], "facts": [["86.7"]]},
+        {"id": "b9", "question": "How fast is BERT on a mobile phone?"},
+        {"id": "b10", "question": "What result does BERT get on SuperGLUE?"},
+        {"id": "b11", "question": "How much CO2 did the pre-training produce?"},
+        {"id": "b12", "split": "fresh", "question": "How accurate is the large BERT on the SWAG test set?", "evidence": ["86.3"], "facts": [["86.3"]]},
+        {"id": "b13", "split": "fresh", "question": "What BLEU score does BERT get when it translates German to English?"},
+        {"id": "b14", "split": "tables", "question": "What F1 does the large BERT get on the CoNLL-2003 test set?", "evidence": ["92.8"], "facts": [["92.8"]]},
+        {"id": "b15", "split": "tables", "question": "What does BERT large score on CoLA?", "evidence": ["60.5"], "facts": [["60.5"]]}
+      ]
+    },
+    "resnet": {
+      "arxiv_id": "1512.03385v1",
+      "split": "test",
+      "title": "Deep Residual Learning for Image Recognition",
+      "questions": [
+        {"id": "r1", "question": "What goes wrong when you simply stack more layers on a plain network?", "evidence": ["degradation problem", "degrades rapidly"], "facts": [["training error"]]},
+        {"id": "r2", "question": "What does the bottleneck block look like?", "evidence": ["bottleneck"], "facts": [["1×1", "1x1", "1 × 1"], ["3×3", "3x3", "3 × 3"]]},
+        {"id": "r3", "question": "What top-5 error did the ensemble reach on the ImageNet test set?", "evidence": ["3.57"], "facts": [["3.57"]]},
+        {"id": "r4", "question": "What are the options for the shortcut when the dimensions increase?", "evidence": ["extra zero entries", "zero-padding shortcuts"], "facts": [["zero"], ["projection"]]},
+        {"id": "r5", "question": "How many FLOPs does the 152-layer network need?", "evidence": ["11.3 billion"], "facts": [["11.3"]]},
+        {"id": "r6", "question": "Which batch size and starting learning rate were used on ImageNet?", "evidence": ["mini-batch size of 256"], "facts": [["256"], ["0.1"]]},
+        {"id": "r7", "question": "What happened with the network that has over 1000 layers?", "evidence": ["1202"], "facts": [["overfit", "7.93"]]},
+        {"id": "r8", "question": "Do the authors use dropout?", "evidence": ["do not use dropout"], "facts": [["not use dropout", "no dropout", "not used", "without dropout", "do not", "did not"]]},
+        {"id": "r9", "question": "How many days did it take to train ResNet-152?"},
+        {"id": "r10", "question": "How well does ResNet work for machine translation?"},
+        {"id": "r11", "question": "What accuracy do they get when they train with Adam instead of SGD?"},
+        {"id": "r12", "split": "fresh", "question": "What test error does the 110-layer ResNet get on CIFAR-10?", "evidence": ["6.43"], "facts": [["6.43"]]},
+        {"id": "r13", "split": "fresh", "question": "What mAP@.5 does Faster R-CNN with ResNet-101 get on COCO?", "evidence": ["48.4"], "facts": [["48.4"]]},
+        {"id": "r14", "split": "tables", "question": "What top-1 error does ResNet-50 get on ImageNet validation with 10-crop testing?", "evidence": ["22.85"], "facts": [["22.85"]]},
+        {"id": "r15", "split": "tables", "question": "How many million parameters does the 1202-layer network have?", "evidence": ["19.4"], "facts": [["19.4"]]}
+      ]
+    },
+    "lora": {
+      "arxiv_id": "2106.09685v2",
+      "split": "test",
+      "title": "LoRA: Low-Rank Adaptation of Large Language Models",
+      "questions": [
+        {"id": "l1", "question": "Which weights are trained and which stay the same?", "evidence": ["frozen", "freezes the pre-trained"], "facts": [["froz", "freez"], ["low-rank", "rank", "A and B", "`A` and `B`"]]},
+        {"id": "l2", "question": "How are the two matrices A and B initialized?", "evidence": ["random Gaussian initialization"], "facts": [["Gaussian"], ["zero"]]},
+        {"id": "l3", "question": "Why does LoRA not make the model slower when it is used?", "evidence": ["merge"], "facts": [["merg"]]},
+        {"id": "l4", "question": "How much memory is needed to train GPT-3 175B with LoRA compared to full fine-tuning?", "evidence": ["1.2TB"], "facts": [["1.2"], ["350"]]},
+        {"id": "l5", "question": "What is wrong with adapter layers?", "evidence": ["latency"], "facts": [["latency"]]},
+        {"id": "l6", "question": "Which parts of the Transformer does LoRA change in the experiments?", "evidence": ["attention weights"], "facts": [["attention"]]},
+        {"id": "l7", "question": "What does alpha do in the scaling?", "evidence": ["tuning the learning rate"], "facts": [["learning rate", "retune", "hyperparameter"]]},
+        {"id": "l8", "question": "What is the smallest checkpoint size for GPT-3 with LoRA?", "evidence": ["35MB"], "facts": [["35MB", "35 MB"]]},
+        {"id": "l9", "question": "How well does LoRA work with Llama 2?"},
+        {"id": "l10", "question": "What image quality does LoRA reach with Stable Diffusion?"},
+        {"id": "l11", "question": "What is the electricity cost of training with LoRA?"},
+        {"id": "l12", "split": "fresh", "question": "What BLEU does GPT-2 medium get with LoRA on the E2E challenge?", "evidence": ["70.4"], "facts": [["70.4"]]},
+        {"id": "l13", "split": "fresh", "question": "What results does LoRA get with Mistral 7B?"},
+        {"id": "l14", "split": "tables", "question": "What accuracy does GPT-3 with LoRA reach on WikiSQL?", "evidence": ["74.0", "73.8"], "facts": [["74.0", "73.8"]]}
+      ]
+    },
+    "rag": {
+      "arxiv_id": "2005.11401v4",
+      "split": "test",
+      "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+      "questions": [
+        {"id": "g1", "question": "What is the difference between RAG-Sequence and RAG-Token?", "evidence": ["same retrieved document"], "facts": [["same", "single", "one document"], ["each", "different"]]},
+        {"id": "g2", "question": "Which model writes the answers?", "evidence": ["BART-large"], "facts": [["BART"]]},
+        {"id": "g3", "question": "How many documents are in the search index and where do they come from?", "evidence": ["21M"], "facts": [["21"], ["Wikipedia"]]},
+        {"id": "g4", "question": "Which part of the retriever is not updated during training?", "evidence": ["document encoder"], "facts": [["document encoder", "index"]]},
+        {"id": "g5", "question": "What exact match score does RAG-Sequence get on Natural Questions?", "evidence": ["44.5"], "facts": [["44.5"]]},
+        {"id": "g6", "question": "How can the knowledge of the model be updated after training?", "evidence": ["hot-swap", "replacing its non-parametric memory", "replacing the document index"], "facts": [["index", "non-parametric memory"]]},
+        {"id": "g7", "question": "In the human evaluation, how often was RAG more factual than BART?", "evidence": ["42.7%"], "facts": [["42.7"]]},
+        {"id": "g8", "question": "How does it find the closest documents quickly?", "evidence": ["Inner Product Search", "FAISS"], "facts": [["inner product", "FAISS", "MIPS", "HNSW"]]},
+        {"id": "g9", "question": "What does RAG score on HotpotQA?"},
+        {"id": "g10", "question": "How much does one query cost in production?"},
+        {"id": "g11", "question": "How do the results change with GPT-4 as the generator?"},
+        {"id": "g12", "split": "fresh", "question": "How accurate is RAG on three-way FEVER?", "evidence": ["72.5"], "facts": [["72.5"]]},
+        {"id": "g13", "split": "fresh", "question": "What does RAG-Sequence score on TriviaQA?", "evidence": ["56.8"], "facts": [["56.8"]]},
+        {"id": "g14", "split": "tables", "question": "Which Q-BLEU-1 does RAG-Token get for Jeopardy questions?", "evidence": ["22.2"], "facts": [["22.2"]]},
+        {"id": "g15", "split": "tables", "question": "What does RAG-Token score on WebQuestions?", "evidence": ["45.5"], "facts": [["45.5"]]}
+      ]
+    }
+  }
+}

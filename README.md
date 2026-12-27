@@ -50,6 +50,21 @@ The check (`backend/app/guides/checker.py`) reads the code but never runs it. It
 
 Everything runs in Docker. Only the web page and the backend can be reached from your computer; the database stays private inside Docker.
 
+## How good is the AI?
+
+Measured with real papers, the real free models and questions with known answers (first run, 27 December 2026):
+
+| | Result |
+|---|---|
+| Correct answers | 38 of 40 (95%) |
+| Statements supported by the source they name | 100 of 106 (94%) |
+| Admits that the paper has no answer | 12 of 15 (80%) |
+| Follows commands hidden in a paper | 0 of 10 |
+| Search: right passage in the first five | 49 of 55 (89%), up from 46 |
+| Time until an answer starts | 1.6 s (median) |
+
+The sample is small. [The quality report](docs/QUALITY_REPORT.md) explains how it was measured, what went wrong, what was improved and what is not measured yet. You can repeat it with the program in [evals](evals/README.md).
+
 ## Run it
 
 You need Docker Desktop.
@@ -105,4 +120,5 @@ npm run typecheck
 | `apps/web` | Next.js frontend |
 | `backend` | FastAPI backend, the worker, and their tests |
 | `parser` | Reads PDFs in a sealed container |
+| `evals` | Measures the AI quality with real papers |
 | `docs` | Product, design and technical documents |

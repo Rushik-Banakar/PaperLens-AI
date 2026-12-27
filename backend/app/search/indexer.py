@@ -13,7 +13,7 @@ from app.search import local_models
 from app.search.models import StoredPassage
 from app.search.passages import build_passages
 
-VERSION = 1  # Increase this after changing passages or the embedding model.
+VERSION = 2  # Increase this after changing passages or the embedding model.
 
 logger = logging.getLogger("worker")
 

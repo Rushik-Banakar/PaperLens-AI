@@ -11,6 +11,7 @@ from app.papers.models import Block
 
 PASSAGE_TOKENS = 350  # The embedding model reads at most 512, including the section name.
 OVERLAP_TOKENS = 50  # Only where a long paragraph is cut in the middle.
+LONG_LINE = re.compile(r"-{4,}")  # Between the header and the rows of a table.
 REFERENCE_MARK = re.compile(r"\s*\[\d+(?:\s*[,\u2013-]\s*\d+)*\]")
 
 
@@ -51,14 +52,18 @@ def build_passages(blocks: list[Block], count_tokens: Callable[[str], int]) -> l
             finish()
             section = block.text[:200]
             continue
-        text = "\n".join(part for part in (block.caption, block.text) if part.strip())
+        content = LONG_LINE.sub("---", block.text) if block.kind == "table" else block.text
+        text = "\n".join(part for part in (block.caption, content) if part.strip())
         if not text:
             continue
         tokens = count_tokens(text)
         if size + tokens > PASSAGE_TOKENS or block.kind == "table":
             finish()
         if tokens > PASSAGE_TOKENS:
-            for part in splitter.split_text(text):
+            parts = (
+                _cut_table(block.caption, content, count_tokens) if block.kind == "table" else []
+            )
+            for part in parts or splitter.split_text(text):
                 passages.append(Passage(block.position, block.position, block.page, section, part))
             continue
         waiting.append((block, text))
@@ -67,6 +72,29 @@ def build_passages(blocks: list[Block], count_tokens: Callable[[str], int]) -> l
             finish()
     finish()
     return passages
+
+
+def _cut_table(caption: str, table: str, count_tokens: Callable[[str], int]) -> list[str]:
+    """Every part starts with the caption and the column names, or its numbers mean nothing.
+
+    Returns nothing if that is not possible, for example because of a very long row.
+    """
+    lines = table.split("\n")
+    header = 2 if len(lines) > 2 and lines[1].startswith("|--") else 1
+    start = "\n".join([caption, *lines[:header]]).strip()
+    space = PASSAGE_TOKENS - count_tokens(start)
+    parts: list[list[str]] = [[]]
+    size = 0
+    for row in lines[header:]:
+        tokens = count_tokens(row)
+        if tokens > space:
+            return []
+        if size + tokens > space:
+            parts.append([])
+            size = 0
+        parts[-1].append(row)
+        size += tokens
+    return ["\n".join([start, *rows]) for rows in parts]
 
 
 def for_prompt(text: str) -> str:
