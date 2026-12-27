@@ -9,6 +9,7 @@ import { ErrorNote } from "@/components/ui";
 import { listPapers, type Paper, type PaperList as Papers } from "@/lib/api";
 import { isBusy, paperLink } from "@/lib/papers";
 import { usePolled } from "@/lib/use-polled";
+import { Review } from "./review";
 
 type Loaded = { added: Papers; read: Papers };
 
@@ -49,6 +50,8 @@ export function Dashboard() {
           </ul>
         </section>
       )}
+
+      {profile.memory_enabled && <Review />}
 
       <section aria-labelledby="papers-heading" className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-4">

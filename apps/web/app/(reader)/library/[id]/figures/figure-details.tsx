@@ -24,6 +24,7 @@ import { describePlace } from "@/lib/chat";
 import { asNote, type Known, remember } from "@/lib/explanations";
 import { figureAsNote, figureName, PART_TITLES } from "@/lib/figures";
 import { ExplanationCard } from "../read/explanation-card";
+import { useLevels } from "../read/use-levels";
 import { anchorOf, type Subject } from "../read/use-term-hover";
 
 const LOOKING = "Looking at it... The free plan can make this take up to a minute.";
@@ -387,19 +388,21 @@ function Explained({ paperId, analysis, what, onLookAgain }: ExplainedProps) {
 
 /** Concepts to know first. Each opens the same card as a term in the reader. */
 function Concepts({ paperId, names }: { paperId: string; names: string[] }) {
-  const { profile } = useSession();
   const container = useRef<HTMLDivElement>(null);
   const [subject, setSubject] = useState<Subject | null>(null);
-  const [depth, setDepth] = useState(profile.proficiency ?? "intermediate");
+  const [levels, setStatuses] = useLevels([]);
   const [explanations, setExplanations] = useState<Known[]>([]);
 
   useEffect(() => {
     // Without the saved ones, the card asks the server, which also returns saved ones.
     getConcepts(paperId).then(
-      ({ explanations: saved }) => setExplanations(saved),
+      ({ explanations: saved, statuses }) => {
+        setExplanations(saved);
+        setStatuses(statuses);
+      },
       () => {},
     );
-  }, [paperId]);
+  }, [paperId, setStatuses]);
 
   useEffect(() => {
     if (!subject) return;
@@ -452,10 +455,9 @@ function Concepts({ paperId, names }: { paperId: string; names: string[] }) {
             paperId={paperId}
             subject={subject}
             articleRef={container}
-            depth={depth}
+            {...levels}
             explanations={explanations}
             takeFocus
-            onDepth={setDepth}
             onExplained={(explanation, asked) =>
               setExplanations((all) => remember(all, explanation, asked))
             }

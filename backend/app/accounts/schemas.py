@@ -62,6 +62,7 @@ class UpdateProfileRequest(RequestModel):
     proficiency: Proficiency | None = None
     interests: list[Interest] | None = Field(default=None, max_length=20)
     external_ai_consent: bool | None = None
+    memory_enabled: bool | None = None
 
     @model_validator(mode="after")
     def reject_explicit_null(self):
@@ -78,6 +79,7 @@ class ProfileResponse(BaseModel):
     proficiency: Proficiency | None
     interests: list[str]
     external_ai_consent: bool
+    memory_enabled: bool
     revision: int
 
 

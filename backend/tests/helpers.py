@@ -68,10 +68,18 @@ def get_paper(browser, paper_id) -> dict:
     return browser.get(f"/api/v1/papers/{paper_id}").json()
 
 
-def allow_ai(browser, allowed=True):
+def change_profile(browser, **changes):
     revision = browser.get("/api/v1/me").json()["revision"]
-    change = {"expected_revision": revision, "external_ai_consent": allowed}
-    assert browser.patch("/api/v1/me", json=change).status_code == 200
+    response = browser.patch("/api/v1/me", json={"expected_revision": revision, **changes})
+    assert response.status_code == 200, response.text
+
+
+def allow_ai(browser, allowed=True):
+    change_profile(browser, external_ai_consent=allowed)
+
+
+def use_memory(browser, enabled=True):
+    change_profile(browser, memory_enabled=enabled)
 
 
 class FakeAi:

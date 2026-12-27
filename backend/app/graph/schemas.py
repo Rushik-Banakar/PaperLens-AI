@@ -29,6 +29,7 @@ class NamedConcept(BaseModel):
     key: str
     name: str
     status: Status
+    needs_review: bool
 
 
 class ShownConcept(NamedConcept):

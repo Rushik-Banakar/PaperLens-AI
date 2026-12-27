@@ -3,6 +3,8 @@ import { KnowledgeGraph } from "./knowledge-graph";
 
 export const metadata: Metadata = { title: "Knowledge Graph" };
 
-export default function Page() {
-  return <KnowledgeGraph />;
+/** "/graph?concept=softmax" opens the page with this concept. */
+export default async function Page({ searchParams }: PageProps<"/graph">) {
+  const { concept } = await searchParams;
+  return <KnowledgeGraph startWith={typeof concept === "string" ? concept : null} />;
 }

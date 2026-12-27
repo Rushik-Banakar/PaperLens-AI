@@ -40,7 +40,12 @@ class Concept:
     meaning: str = ""
     is_meaning_by_ai: bool = False
     status: Status = "unknown"
+    needs_review: bool = False  # "Understood", but the user said so long ago.
     papers: list[PaperMention] = field(default_factory=list)
+
+    @property
+    def is_known(self) -> bool:
+        return self.status == "understood" and not self.needs_review
 
     @property
     def mentions(self) -> int:
@@ -181,7 +186,7 @@ class Graph:
         def visit(key: str, reason: str | None, is_certain: bool) -> None:
             if key in done:
                 return
-            if reason and self.concepts[key].status == "understood":
+            if reason and self.concepts[key].is_known:
                 done.add(key)
                 skipped.append(key)
                 return

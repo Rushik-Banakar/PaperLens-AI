@@ -12,30 +12,34 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 
 from app.ai import gateway
-from app.concepts.models import Explanation, HiddenTerm
+from app.concepts.models import MAX_CONCEPT_WORDS, Explanation, HiddenTerm
 from app.concepts.terms import glossary, simplify
 from app.core.errors import AppError
 from app.graph import finder, prompt
 from app.graph.building import Edge, Graph, PaperMention, Proof, Status
-from app.graph.models import ConceptStatus, PaperConcepts
+from app.graph.models import PaperConcepts
 from app.graph.taxonomy import known_concepts
 from app.infrastructure.database import owner_session
+from app.memory import service as memory
 from app.papers.models import Block, Paper
 from app.papers.service import get_article
 
 TIMEOUT = 25
-MAX_WORDS = 5  # A longer "term" is a sentence that the user selected, and not a concept.
 
 
 def load(user_id: UUID) -> tuple[Graph, list[tuple[Paper, PaperConcepts]]]:
     papers = _load_papers(user_id)
+    style = memory.get_style(user_id).name
     with owner_session(user_id) as db:
         explanations = db.scalars(
             select(Explanation)
-            .where(Explanation.owner_id == user_id, Explanation.reported_at.is_(None))
+            .where(
+                Explanation.owner_id == user_id,
+                Explanation.reported_at.is_(None),
+                Explanation.style.in_(("", style)),
+            )
             .order_by(Explanation.created_at.desc())
         ).all()
-        statuses = db.scalars(select(ConceptStatus).where(ConceptStatus.owner_id == user_id)).all()
         hidden = db.execute(
             select(HiddenTerm.paper_id, HiddenTerm.term_key).where(HiddenTerm.owner_id == user_id)
         ).all()
@@ -68,27 +72,19 @@ def load(user_id: UUID) -> tuple[Graph, list[tuple[Paper, PaperConcepts]]]:
             graph.connect(Edge(link["first"], link["then"], link["kind"], "paper", [proof]))
     for explanation in explanations:
         _add_explanation(graph, explanation)
-    for row in statuses:
-        if row.key in graph.concepts:
-            graph.concepts[row.key].status = row.status
+    for row in memory.get_statuses(user_id):
+        if concept := graph.concepts.get(row.key):
+            concept.status, concept.needs_review = row.status, memory.needs_review(row)
     return graph, papers
 
 
 def set_status(user_id: UUID, key: str, status: Status) -> None:
-    """The only place that changes what a user knows."""
+    """The user's own choice. Nothing else in the app calls this."""
+    if status == "unknown":
+        memory.forget_status(user_id, key)
+        return
     find_concept(load(user_id)[0], key)
-    with owner_session(user_id) as db:
-        if status == "unknown":
-            row = db.get(ConceptStatus, (user_id, key))
-            if row:
-                db.delete(row)
-            return
-        changed = {"status": status, "changed_at": func.now()}
-        db.execute(
-            insert(ConceptStatus)
-            .values(owner_id=user_id, key=key, **changed)
-            .on_conflict_do_update(index_elements=["owner_id", "key"], set_=changed)
-        )
+    memory.save_status(user_id, key, status)
 
 
 def find_concept(graph: Graph, key: str):
@@ -158,15 +154,15 @@ def _check(answer: prompt.Answer, sentences: list[finder.Sentence]) -> list[dict
 
 
 def _add_explanation(graph: Graph, explanation: Explanation) -> None:
-    if len(explanation.term_key.split()) > MAX_WORDS:
+    if explanation.concept_key is None:
         return
-    concept = graph.add(explanation.term_key, explanation.term)
+    concept = graph.add(explanation.concept_key, explanation.term)
     if not concept.meaning:
         concept.meaning, concept.is_meaning_by_ai = explanation.definition, True
     for item in explanation.prerequisites:
         name = glossary().resolve(item["term"])
         key = simplify(name)
-        if key and len(key.split()) <= MAX_WORDS:
+        if key and len(key.split()) <= MAX_CONCEPT_WORDS:
             graph.add(key, name)
             proof = Proof(item["reason"], explanation.paper_id)
             graph.connect(Edge(key, concept.key, "needs", "ai", [proof]))

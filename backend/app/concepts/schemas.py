@@ -45,6 +45,7 @@ class ExplanationResponse(BaseModel):
 
     id: UUID
     term: str
+    concept_key: str | None
     depth: Depth
     definition: str
     role: str
@@ -64,6 +65,15 @@ class MarkResponse(BaseModel):
     end: int
 
 
+class StatusResponse(BaseModel):
+    """What the user said about a concept. Empty while the learning memory is off."""
+
+    key: str
+    status: Literal["learning", "understood"]
+    needs_review: bool
+
+
 class ConceptsResponse(BaseModel):
     marks: list[MarkResponse]
     explanations: list[ExplanationResponse]
+    statuses: list[StatusResponse]

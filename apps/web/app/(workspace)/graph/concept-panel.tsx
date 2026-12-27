@@ -4,21 +4,21 @@ import { ArrowUpRight, BookOpen, Network } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useCallback, useState } from "react";
 import { useSession } from "@/components/session";
+import { StatusLabel } from "@/components/status-label";
 import { Button, ErrorNote } from "@/components/ui";
+import { Understanding } from "@/components/understanding";
 import {
   type ConceptConnection,
   type ConceptDetail,
-  type ConceptStatus,
   type Explanation,
   explain,
   getConcept,
   type LearningPath,
-  setConceptStatus,
 } from "@/lib/api";
 import { describePlace } from "@/lib/chat";
-import { capitalize, STATUSES } from "@/lib/graph";
+import { capitalize } from "@/lib/graph";
+import { levelFor } from "@/lib/memory";
 import { usePolled } from "@/lib/use-polled";
-import { StatusLabel } from "./status-label";
 
 const never = () => false;
 
@@ -53,7 +53,7 @@ export function ConceptPanel(props: ConceptPanelProps) {
       <header className="flex flex-col gap-2">
         <div className="flex items-start justify-between gap-3 text-small text-secondary">
           <span>{concept.subject}</span>
-          <StatusLabel status={concept.status} />
+          <StatusLabel status={concept.status} needsReview={concept.needs_review} />
         </div>
         <h2 className="break-words text-headline">{capitalize(concept.name)}</h2>
         {concept.meaning ? (
@@ -76,7 +76,14 @@ export function ConceptPanel(props: ConceptPanelProps) {
         )}
       </header>
 
-      <Understanding concept={concept} onChanged={refresh} />
+      <Part title="How well do you know it?">
+        <Understanding
+          conceptKey={concept.key}
+          status={concept.status}
+          needsReview={concept.needs_review}
+          onChanged={refresh}
+        />
+      </Part>
       <Connections title="Understand first" list={concept.needs} onSelect={onSelect} />
       <Connections title="Leads to" list={concept.leads_to} onSelect={onSelect} />
       <Connections title="Related" list={concept.related} onSelect={onSelect} />
@@ -119,50 +126,6 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
       <h3 className="text-title">{title}</h3>
       {children}
     </section>
-  );
-}
-
-function Understanding({ concept, onChanged }: { concept: ConceptDetail; onChanged: () => void }) {
-  const { explainError } = useSession();
-  const [saving, setSaving] = useState<ConceptStatus | null>(null);
-  const [problem, setProblem] = useState("");
-
-  async function choose(status: ConceptStatus) {
-    setSaving(status);
-    setProblem("");
-    try {
-      await setConceptStatus(concept.key, status);
-      onChanged();
-    } catch (error) {
-      setProblem(explainError(error));
-    } finally {
-      setSaving(null);
-    }
-  }
-
-  return (
-    <Part title="How well do you know it?">
-      <div className="grid grid-cols-3 gap-2">
-        {STATUSES.map(([status, label]) => (
-          <button
-            key={status}
-            type="button"
-            aria-pressed={concept.status === status}
-            disabled={saving !== null}
-            onClick={() => choose(status)}
-            className={`rounded-md border px-1 py-2 text-label disabled:opacity-60 ${
-              concept.status === status
-                ? "border-accent bg-highlight"
-                : "border-line text-secondary hover:border-line-strong hover:text-ink"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <p className="text-small text-secondary">Only you change this. Reading does not count.</p>
-      <ErrorNote>{problem}</ErrorNote>
-    </Part>
   );
 }
 
@@ -299,7 +262,7 @@ function Explain({ concept, onExplained }: { concept: ConceptDetail; onExplained
           paper_id: paper.paper_id,
           term: concept.name,
           position: paper.position,
-          depth: profile.proficiency ?? "intermediate",
+          depth: levelFor(profile.proficiency, concept),
         }),
       );
       onExplained();

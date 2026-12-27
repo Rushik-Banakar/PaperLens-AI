@@ -64,6 +64,7 @@ def test_terms_are_marked_without_ai(ada, paper_id):
             {"term": "softmax", "position": 2, "start": 4, "end": 11},
         ],
         "explanations": [],
+        "statuses": [],
     }
 
 

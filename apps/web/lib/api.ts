@@ -12,11 +12,12 @@ export type Profile = {
   proficiency: Proficiency | null;
   interests: string[];
   external_ai_consent: boolean;
+  memory_enabled: boolean;
   revision: number;
 };
 
 export type ProfileChanges = Partial<
-  Pick<Profile, "display_name" | "interests" | "external_ai_consent"> & {
+  Pick<Profile, "display_name" | "interests" | "external_ai_consent" | "memory_enabled"> & {
     proficiency: Proficiency;
   }
 >;
@@ -98,6 +99,8 @@ export type TermMark = { term: string; position: number; start: number; end: num
 export type Explanation = {
   id: string;
   term: string;
+  /** Its key in the concept graph. Null for longer texts that the user selected. */
+  concept_key: string | null;
   depth: Proficiency;
   definition: string;
   /** Empty when the paper does not say enough. */
@@ -110,7 +113,13 @@ export type Explanation = {
   created_at: string;
 };
 
-export type Concepts = { marks: TermMark[]; explanations: Explanation[] };
+/** What the user said about a concept. There are none while the learning memory is off. */
+export type SavedStatus = { key: string; status: ConceptStatus; needs_review: boolean };
+export type Concepts = {
+  marks: TermMark[];
+  explanations: Explanation[];
+  statuses: SavedStatus[];
+};
 
 /** Where to look for answers: only in this paper, or also in other papers. */
 export type ChatMode = "paper" | "sources";
@@ -361,7 +370,13 @@ export type ListedComparison = {
 export type ConceptStatus = "unknown" | "learning" | "understood";
 /** "list": our own list. "paper": a sentence of a paper. "ai": without a source. */
 export type ConnectionOrigin = "list" | "paper" | "ai";
-export type NamedConcept = { key: string; name: string; status: ConceptStatus };
+export type NamedConcept = {
+  key: string;
+  name: string;
+  status: ConceptStatus;
+  /** "Understood", but the user said so more than 30 days ago. */
+  needs_review: boolean;
+};
 export type ShownConcept = NamedConcept & { subject: string; is_in_papers: boolean };
 /** For "needs", "first" is what to learn first, and "then" builds on it. */
 export type ShownEdge = {
@@ -405,6 +420,10 @@ export type ConceptDetail = NamedConcept & {
   papers: (EquationPlace & { paper_id: string; title: string; count: number })[];
   path: LearningPath;
 };
+
+export type MemoryNote = { id: string; text: string; changed_at: string };
+export type RememberedConcept = NamedConcept & { changed_at: string };
+export type Memory = { notes: MemoryNote[]; concepts: RememberedConcept[] };
 
 export type PaperList = { items: Paper[]; total: number };
 export type AddedPaper = { paper: Paper; already_existed: boolean };
@@ -678,6 +697,26 @@ export function setConceptStatus(key: string, status: ConceptStatus) {
 
 export function findConceptLinks(paper_id: string) {
   return sendSignedIn<{ found: number }>("POST", "/graph/links", { paper_id });
+}
+
+export function getMemory() {
+  return sendSignedIn<Memory>("GET", "/memory");
+}
+
+export function addMemoryNote(text: string) {
+  return sendSignedIn<MemoryNote>("POST", "/memory/notes", { text });
+}
+
+export function changeMemoryNote(id: string, text: string) {
+  return sendSignedIn<MemoryNote>("PUT", `/memory/notes/${id}`, { text });
+}
+
+export function deleteMemoryNote(id: string) {
+  return sendSignedIn<void>("DELETE", `/memory/notes/${id}`);
+}
+
+export function resetMemory() {
+  return sendSignedIn<void>("POST", "/memory/reset");
 }
 
 /** Leaves out empty options. */

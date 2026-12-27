@@ -38,5 +38,5 @@ export const AI_CONSENT = {
   description:
     "Allow relevant paper excerpts to be processed by external AI models when AI features are invoked.",
   details:
-    "Excerpts, pictures of equations, figures and tables, and your questions go to a free AI provider, which may keep them for a while under its own terms. Leave this off for confidential papers.",
+    "Excerpts, pictures of equations, figures and tables, your questions, and your notes in the learning memory go to a free AI provider, which may keep them for a while under its own terms. Leave this off for confidential papers.",
 };

@@ -14,6 +14,7 @@ from app.concepts.schemas import Depth, ExplainRequest
 from app.concepts.terms import Lexicon, Mark, lexicon_for, mark_terms, simplify
 from app.core.errors import AppError
 from app.infrastructure.database import owner_session
+from app.memory.service import get_style
 from app.papers.models import Block, Paper
 from app.papers.service import get_article, get_paper
 
@@ -23,6 +24,7 @@ MAX_LISTED = 500
 def get_concepts(user_id: UUID, paper_id: UUID) -> tuple[list[Mark], list[Explanation]]:
     """Everything the reader needs to mark terms and open saved explanations at once."""
     blocks = _get_blocks(user_id, paper_id)[1]
+    style = get_style(user_id)
     with owner_session(user_id) as db:
         hidden = db.scalars(
             select(HiddenTerm.term_key).where(
@@ -31,7 +33,7 @@ def get_concepts(user_id: UUID, paper_id: UUID) -> tuple[list[Mark], list[Explan
         ).all()
         explanations = db.scalars(
             select(Explanation)
-            .where(*_current(user_id, paper_id))
+            .where(*_current(user_id, paper_id, style.name))
             .order_by(Explanation.created_at.desc())
             .limit(MAX_LISTED)
         ).all()
@@ -49,21 +51,22 @@ def explain(user_id: UUID, request: ExplainRequest) -> Explanation:
             raise AppError(
                 422, "PLACE_NOT_FOUND", "This passage is not in the paper. Reload the page."
             )
-    if saved := _find_saved(user_id, paper.id, key, request.depth):
+    style = get_style(user_id)
+    if saved := _find_saved(user_id, paper.id, key, request.depth, style.name):
         return saved
 
     busy = "Another explanation is still being written."
     with gateway.one_at_a_time(user_id, "explain", busy):
         # Perhaps the same explanation was made while this request was waiting.
-        if saved := _find_saved(user_id, paper.id, key, request.depth):
+        if saved := _find_saved(user_id, paper.id, key, request.depth, style.name):
             return saved
         lexicon.add(term, [term])  # So that unknown words are found in the paper too.
         passages = find_passages(blocks, lexicon, term, request.position)
         answer, model = gateway.ask(
             user_id,
             "explanation",
-            prompt.instructions(request.depth),
-            prompt.content(term, paper.title, passages),
+            prompt.instructions(request.depth, bool(style.notes)),
+            prompt.content(term, paper.title, passages, style.notes),
             prompt.Answer,
         )
         explanation = Explanation(
@@ -73,6 +76,7 @@ def explain(user_id: UUID, request: ExplainRequest) -> Explanation:
             term_key=key,
             depth=request.depth,
             version=prompt.VERSION,
+            style=style.name,
             definition=answer.definition,
             example=answer.example,
             prerequisites=[
@@ -143,20 +147,23 @@ def _get_blocks(user_id: UUID, paper_id: UUID) -> tuple[Paper, list[Block]]:
     return paper, [row[0] for row in rows]
 
 
-def _current(user_id: UUID, paper_id: UUID) -> list:
+def _current(user_id: UUID, paper_id: UUID, style: str) -> list:
     return [
         Explanation.owner_id == user_id,
         Explanation.paper_id == paper_id,
         Explanation.version == prompt.VERSION,
+        Explanation.style == style,
         Explanation.reported_at.is_(None),
     ]
 
 
-def _find_saved(user_id: UUID, paper_id: UUID, key: str, depth: Depth) -> Explanation | None:
+def _find_saved(
+    user_id: UUID, paper_id: UUID, key: str, depth: Depth, style: str
+) -> Explanation | None:
     with owner_session(user_id) as db:
         return db.scalar(
             select(Explanation).where(
-                *_current(user_id, paper_id),
+                *_current(user_id, paper_id, style),
                 Explanation.term_key == key,
                 Explanation.depth == depth,
             )

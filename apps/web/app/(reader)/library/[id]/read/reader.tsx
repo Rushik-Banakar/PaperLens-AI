@@ -32,6 +32,7 @@ import { ExplanationCard } from "./explanation-card";
 import { NotesPanel } from "./notes-panel";
 import { SelectionToolbar } from "./selection-toolbar";
 import { useChat } from "./use-chat";
+import { useLevels } from "./use-levels";
 import { useReadingPosition } from "./use-reading-position";
 import { anchorOf, type Subject, useTermHover } from "./use-term-hover";
 
@@ -41,7 +42,7 @@ const EquationPanel = dynamic(() =>
 );
 
 type Loaded = Article & { notes: Note[]; concepts: Concepts };
-const NO_CONCEPTS: Concepts = { marks: [], explanations: [] };
+const NO_CONCEPTS: Concepts = { marks: [], explanations: [], statuses: [] };
 const never = () => false;
 
 export function ReaderPage({ id }: { id: string }) {
@@ -116,7 +117,7 @@ function Reader({ article, savedNotes, concepts }: ReaderProps) {
 
   const [terms, setTerms] = useState(concepts.marks);
   const [explanations, setExplanations] = useState<Known[]>(concepts.explanations);
-  const [depth, setDepth] = useState(profile.proficiency ?? "intermediate");
+  const [levels] = useLevels(concepts.statuses);
   const [subject, setSubject] = useState<Subject | null>(null);
   // A card that opened by hovering closes by itself, until the user clicks in it.
   const [pinned, setPinned] = useState(false);
@@ -129,7 +130,8 @@ function Reader({ article, savedNotes, concepts }: ReaderProps) {
 
   useTermHover({
     articleRef,
-    isSaved: (term) => findSaved(explanations, term, depth) !== undefined,
+    isSaved: (term) =>
+      findSaved(explanations, term, levels.chosenDepth ?? levels.levelOf(term)) !== undefined,
     canAskAi: profile.external_ai_consent,
     onOpen: openCard,
     onLeave: () => {
@@ -338,10 +340,9 @@ function Reader({ article, savedNotes, concepts }: ReaderProps) {
                 paperId={paper.id}
                 subject={subject}
                 articleRef={articleRef}
-                depth={depth}
+                {...levels}
                 explanations={explanations}
                 takeFocus={pinned}
-                onDepth={setDepth}
                 onExplained={(explanation, asked) =>
                   setExplanations((all) => remember(all, explanation, asked))
                 }

@@ -12,7 +12,9 @@ from app.concepts.schemas import (
     ExplanationResponse,
     HideTermRequest,
     MarkResponse,
+    StatusResponse,
 )
+from app.memory import service as memory
 
 router = APIRouter(tags=["concepts"])
 
@@ -23,6 +25,10 @@ def get_concepts(user: SignedInUser, paper_id: UUID) -> ConceptsResponse:
     return ConceptsResponse(
         marks=[MarkResponse.model_validate(m) for m in marks],
         explanations=[ExplanationResponse.model_validate(e) for e in explanations],
+        statuses=[
+            StatusResponse(key=row.key, status=row.status, needs_review=memory.needs_review(row))
+            for row in memory.get_statuses(user.id)
+        ],
     )
 
 

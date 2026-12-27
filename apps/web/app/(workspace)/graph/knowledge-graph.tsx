@@ -13,9 +13,9 @@ import { LinkFinder } from "./link-finder";
 
 const never = () => false;
 
-export function KnowledgeGraph() {
+export function KnowledgeGraph({ startWith }: { startWith: string | null }) {
   const [filters, setFilters] = useState<GraphFilters>({});
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState(startWith);
   const panel = useRef<HTMLElement>(null);
   const load = useCallback(() => getGraph(filters), [filters]);
   const { value: graph, problem, reload } = usePolled(load, never);

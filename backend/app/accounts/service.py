@@ -18,7 +18,7 @@ MAX_LOGIN_ATTEMPTS = 5
 LOGIN_WINDOW = timedelta(minutes=15)
 
 EXTERNAL_AI = "external_ai"
-CONSENT_POLICY_VERSION = "2026-12"  # Change this when the consent text changes.
+CONSENT_POLICY_VERSION = "2026-12-27"  # Change this when the consent text changes.
 
 
 def register(request: RegisterRequest) -> tuple[ProfileResponse, SessionTokens]:
@@ -137,6 +137,7 @@ def _load_profile(db: Session, user_id: UUID) -> ProfileResponse:
         proficiency=profile.proficiency,
         interests=profile.interests,
         external_ai_consent=_has_consent(db, user_id),
+        memory_enabled=profile.memory_enabled,
         revision=profile.revision,
     )
 

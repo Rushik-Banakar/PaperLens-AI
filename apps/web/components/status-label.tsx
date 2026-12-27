@@ -1,4 +1,4 @@
-import { Circle, CircleCheck, CircleDot } from "lucide-react";
+import { Circle, CircleCheck, CircleDot, History } from "lucide-react";
 import type { ConceptStatus } from "@/lib/api";
 import { describeStatus } from "@/lib/graph";
 
@@ -8,12 +8,16 @@ const LOOKS = {
   understood: { Icon: CircleCheck, color: "text-success" },
 };
 
-export function StatusLabel({ status }: { status: ConceptStatus }) {
-  const { Icon, color } = LOOKS[status];
+type StatusLabelProps = { status: ConceptStatus; needsReview: boolean };
+
+export function StatusLabel({ status, needsReview }: StatusLabelProps) {
+  const { Icon, color } = needsReview
+    ? { Icon: History, color: "text-accent" }
+    : LOOKS[status];
   return (
     <span className={`inline-flex items-center gap-1 text-small ${color}`}>
       <Icon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.75} />
-      {describeStatus(status)}
+      {needsReview ? "Still known?" : describeStatus(status)}
     </span>
   );
 }

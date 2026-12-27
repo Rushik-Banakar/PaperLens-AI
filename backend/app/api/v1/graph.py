@@ -59,6 +59,7 @@ def get_graph(
                 key=c.key,
                 name=c.name,
                 status=c.status,
+                needs_review=c.needs_review,
                 subject=c.subject,
                 is_in_papers=bool(c.papers),
             )
@@ -116,6 +117,7 @@ def _to_response(graph: Graph, concept: Concept) -> ConceptResponse:
         key=concept.key,
         name=concept.name,
         status=concept.status,
+        needs_review=concept.needs_review,
         subject=concept.subject,
         meaning=concept.meaning,
         is_meaning_by_ai=concept.is_meaning_by_ai,

@@ -52,6 +52,7 @@ class Profile(Base):
     display_name: Mapped[str] = mapped_column(Text)
     proficiency: Mapped[str | None] = mapped_column(Text)  # Empty until onboarding.
     interests: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+    memory_enabled: Mapped[bool] = mapped_column(server_default="false")
     revision: Mapped[int] = mapped_column(server_default="1")
     created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(

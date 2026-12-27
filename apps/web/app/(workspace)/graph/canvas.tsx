@@ -13,9 +13,9 @@ import {
   ReactFlow,
 } from "@xyflow/react";
 import { useMemo } from "react";
+import { StatusLabel } from "@/components/status-label";
 import type { ConceptGraph, ShownConcept } from "@/lib/api";
 import { capitalize, layOut, NODE } from "@/lib/graph";
-import { StatusLabel } from "./status-label";
 
 type ConceptNode = Node<
   { concept: ShownConcept; isSelected: boolean; onSelect: (key: string) => void },
@@ -125,7 +125,7 @@ function ConceptBox({ data: { concept, isSelected, onSelect } }: NodeProps<Conce
         } ${concept.is_in_papers ? "" : "border-dashed"}`}
       >
         <span className="w-full truncate text-label">{capitalize(concept.name)}</span>
-        <StatusLabel status={concept.status} />
+        <StatusLabel status={concept.status} needsReview={concept.needs_review} />
       </button>
       <Handle type="source" position={Position.Top} className="!invisible" />
     </>

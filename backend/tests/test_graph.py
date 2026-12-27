@@ -4,7 +4,7 @@ from graphlib import TopologicalSorter
 from uuid import uuid4
 
 import pytest
-from helpers import PDF, FakeParser, add_paper, allow_ai, block
+from helpers import PDF, FakeParser, add_paper, allow_ai, block, use_memory
 
 from app.graph import finder
 from app.graph.building import MAX_SHOWN, Edge, Graph, PaperMention, Proof
@@ -176,6 +176,7 @@ def test_concepts_come_from_the_papers(ada):
 
 
 def test_filters(ada):
+    use_memory(ada)
     first = add(ada)
     second = add(ada, [block(text="We use dropout and Adam.")], b"2")
     assert keys(graph(ada, paper_id=second)) == {"dropout", "adam"}
@@ -193,6 +194,7 @@ def test_filters(ada):
 
 
 def test_only_the_user_changes_a_status(ada):
+    use_memory(ada)
     add(ada)
     assert concept(ada, "softmax").json()["status"] == "unknown"
     assert concept(ada, "softmax").json()["status"] == "unknown"  # Opening it changes nothing.
@@ -220,6 +222,7 @@ def _blocks(items):
 
 
 def test_connections_are_saved(ada, ai):
+    use_memory(ada)
     paper = add(ada)
     assert find_links(ada, paper).json()["code"] == "CONSENT_REQUIRED"
     allow_ai(ada)
@@ -304,6 +307,7 @@ def test_explanations_add_suggestions(ada, ai):
 
 
 def test_users_are_separate(ada, new_user, owner_connection):
+    use_memory(ada)
     paper = add(ada)
     set_status(ada, "softmax", "understood")
     graph(ada)

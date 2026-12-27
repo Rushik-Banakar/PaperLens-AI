@@ -11,6 +11,7 @@ from app.infrastructure.database import Base
 from app.papers import models as papers_models  # noqa: F401  (these tables refer to "papers")
 
 Timestamp = DateTime(timezone=True)
+MAX_CONCEPT_WORDS = 5
 
 
 class Explanation(Base):
@@ -34,6 +35,7 @@ class Explanation(Base):
             "term_key",
             "depth",
             "version",
+            "style",
             unique=True,
             postgresql_where=text("reported_at IS NULL"),
         ),
@@ -46,6 +48,8 @@ class Explanation(Base):
     term_key: Mapped[str] = mapped_column(Text)
     depth: Mapped[str] = mapped_column(Text)
     version: Mapped[int]  # Of the prompt. A better prompt makes new explanations.
+    # Which notes of the learning memory it was written with. Empty if none.
+    style: Mapped[str] = mapped_column(Text, server_default="")
 
     definition: Mapped[str] = mapped_column(Text)
     role: Mapped[str] = mapped_column(Text)  # In this paper. Empty if the paper does not say.
@@ -56,6 +60,11 @@ class Explanation(Base):
     model: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=func.now())
     reported_at: Mapped[datetime | None] = mapped_column(Timestamp)  # The user called it wrong.
+
+    @property
+    def concept_key(self) -> str | None:
+        """Its name in the concept graph. Longer "terms" are sentences that a user selected."""
+        return self.term_key if len(self.term_key.split()) <= MAX_CONCEPT_WORDS else None
 
 
 class HiddenTerm(Base):

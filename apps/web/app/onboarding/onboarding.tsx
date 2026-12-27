@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ConsentSwitch } from "@/components/consent-switch";
 import { useSession } from "@/components/session";
+import { MemorySwitch } from "@/components/switch";
 import { TopicPicker } from "@/components/topic-picker";
 import { Button, ErrorNote, Logo } from "@/components/ui";
 import { type Proficiency, updateProfile } from "@/lib/api";
@@ -25,9 +26,9 @@ const STEPS = [
   },
   {
     name: "Preferences",
-    label: "AI preferences",
+    label: "Your preferences",
     title: "Configure your reading assistant",
-    text: "AI features only work with your permission. You can change this later in settings.",
+    text: "Both are off until you turn them on. You can change them later in settings.",
   },
 ];
 
@@ -38,6 +39,7 @@ export function Onboarding() {
   const [proficiency, setProficiency] = useState<Proficiency>("intermediate");
   const [interests, setInterests] = useState<string[]>(profile.interests);
   const [consent, setConsent] = useState(false);
+  const [memory, setMemory] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -53,11 +55,11 @@ export function Onboarding() {
     heading.current?.focus(); // Tells screen readers that a new step is showing.
   }
 
-  async function finish(allowAi: boolean) {
+  async function finish(external_ai_consent: boolean, memory_enabled: boolean) {
     setBusy(true);
     setProblem("");
     try {
-      const changes = { proficiency, interests, external_ai_consent: allowAi };
+      const changes = { proficiency, interests, external_ai_consent, memory_enabled };
       setProfile(await updateProfile(profile.revision, changes));
     } catch (error) {
       setProblem(explainError(error));
@@ -120,8 +122,10 @@ export function Onboarding() {
           )}
           {step === 1 && <TopicPicker selected={interests} onChange={setInterests} />}
           {step === 2 && (
-            <div className="rounded-lg border border-line p-4">
+            <div className="flex flex-col gap-4 rounded-lg border border-line p-4">
               <ConsentSwitch checked={consent} onChange={setConsent} />
+              <hr className="border-line" />
+              <MemorySwitch checked={memory} onChange={setMemory} />
             </div>
           )}
 
@@ -133,14 +137,14 @@ export function Onboarding() {
                 Back
               </Button>
             )}
-            {/* Skipping never turns AI processing on. */}
-            <Button look="quiet" disabled={busy} onClick={() => finish(false)}>
+            {/* Skipping never turns AI processing or the memory on. */}
+            <Button look="quiet" disabled={busy} onClick={() => finish(false, false)}>
               Skip for now
             </Button>
             <Button
               busy={busy}
               className="ml-auto"
-              onClick={() => (isLast ? finish(consent) : goTo(step + 1))}
+              onClick={() => (isLast ? finish(consent, memory) : goTo(step + 1))}
             >
               {isLast ? "Finish Setup" : "Continue"}
             </Button>

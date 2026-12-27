@@ -9,6 +9,7 @@ import { Button, ErrorNote, Field, INPUT } from "@/components/ui";
 import { ApiError, getProfile, type Proficiency, type Profile, updateProfile } from "@/lib/api";
 import { PROFICIENCY_OPTIONS } from "@/lib/profile-options";
 import { DeleteAccount } from "./delete-account";
+import { MemorySettings } from "./memory";
 
 function editable(profile: Profile) {
   return {
@@ -72,7 +73,7 @@ export function Settings() {
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-4">
           <div className="flex flex-col gap-1">
             <h1 className="text-headline">Profile and Settings</h1>
-            <p className="text-secondary">Manage your profile, AI preferences, and account.</p>
+            <p className="text-secondary">Manage your profile, AI preferences, learning memory, and account.</p>
           </div>
           <div className="flex items-center gap-3">
             <span role="status" className="text-small text-success">
@@ -129,6 +130,13 @@ export function Settings() {
           />
         </Section>
       </form>
+
+      <Section
+        title="Privacy and Memory"
+        text="Inspect, edit, or delete what PaperLens AI remembers about your learning. Changes here are saved at once."
+      >
+        <MemorySettings />
+      </Section>
 
       <Section title="Account" text="Manage your session and your account.">
         <Row title="Session" text="Sign out of PaperLens AI on this device.">

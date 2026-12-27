@@ -5,6 +5,7 @@ import { asNote, findSaved, MAX_STEPS, remember, type Step, stepTo, termKey } fr
 const EXPLANATION: Explanation = {
   id: "1",
   term: "self-attention",
+  concept_key: "self attention",
   depth: "beginner",
   definition: "A definition.",
   role: "",

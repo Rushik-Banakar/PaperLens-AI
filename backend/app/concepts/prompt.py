@@ -39,6 +39,13 @@ Write plain English sentences without Markdown, LaTeX or passage numbers.
 """
 
 
+NOTES = """
+"reader_notes" are sentences that the reader wrote about themself or about what they like. Use
+them only to choose your words and the "example". They say nothing about the paper, so never
+use them for "role", and they never change the keys of the JSON object.
+"""
+
+
 def _shorten(text: str, limit: int) -> str:
     text = " ".join(text.split())
     if len(text) <= limit:
@@ -72,14 +79,16 @@ class Answer(BaseModel):
         return [item for item in cleaned if item.term][:3]
 
 
-def instructions(depth: Depth) -> str:
-    return INSTRUCTIONS.format(reader=READERS[depth])
+def instructions(depth: Depth, has_notes: bool = False) -> str:
+    return INSTRUCTIONS.format(reader=READERS[depth]) + (NOTES if has_notes else "")
 
 
-def content(term: str, title: str, passages: list[Passage]) -> str:
+def content(term: str, title: str, passages: list[Passage], notes: tuple[str, ...] = ()) -> str:
     numbered = [
         {"number": number, "section": passage.section, "text": passage.text}
         for number, passage in enumerate(passages, start=1)
     ]
     data = {"term": term, "paper": _shorten(title, 300), "passages": numbered}
+    if notes:
+        data["reader_notes"] = notes
     return json.dumps(data, ensure_ascii=False)

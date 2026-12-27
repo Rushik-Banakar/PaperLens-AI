@@ -13,6 +13,7 @@ from app.equations import models as equations_models  # noqa: F401
 from app.figures import models as figures_models  # noqa: F401
 from app.graph import models as graph_models  # noqa: F401
 from app.infrastructure.database import Base
+from app.memory import models as memory_models  # noqa: F401
 from app.notes import models as notes_models  # noqa: F401
 from app.papers import models as papers_models  # noqa: F401
 from app.search import models as search_models  # noqa: F401

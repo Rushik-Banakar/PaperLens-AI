@@ -3,7 +3,14 @@ import type { ShownConcept, ShownEdge } from "./api";
 import { capitalize, layOut, NODE } from "./graph";
 
 const concepts = (keys: string): ShownConcept[] =>
-  [...keys].map((key) => ({ key, name: key, status: "unknown", subject: "", is_in_papers: true }));
+  [...keys].map((key) => ({
+    key,
+    name: key,
+    status: "unknown",
+    needs_review: false,
+    subject: "",
+    is_in_papers: true,
+  }));
 const needs = (...pairs: string[]): ShownEdge[] =>
   pairs.map(([first, then]) => ({ first, then, kind: "needs", origin: "list" }));
 

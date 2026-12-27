@@ -5,16 +5,18 @@ import Link from "next/link";
 import { type CSSProperties, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSession } from "@/components/session";
 import { Button, buttonClass, ErrorNote } from "@/components/ui";
+import { Understanding } from "@/components/understanding";
 import {
   ApiError,
   type Explanation,
   explain,
   hideTerm,
-  type Proficiency,
   reportExplanation,
 } from "@/lib/api";
 import { findSaved, type Known, type Step, stepTo } from "@/lib/explanations";
+import { levelFor } from "@/lib/memory";
 import { PROFICIENCY_OPTIONS } from "@/lib/profile-options";
+import type { Levels } from "./use-levels";
 import type { Anchor, Subject } from "./use-term-hover";
 
 const CARD_WIDTH = 384;
@@ -23,15 +25,13 @@ const HEADER_HEIGHT = 56;
 const ENOUGH_SPACE = 480;
 const LEAST_HEIGHT = 280;
 
-type ExplanationCardProps = {
+type ExplanationCardProps = Levels & {
   paperId: string;
   subject: Subject;
   articleRef: RefObject<HTMLElement | null>;
-  depth: Proficiency;
   explanations: Known[];
   /** False when the card opened by hovering: the user may still be reading. */
   takeFocus: boolean;
-  onDepth: (depth: Proficiency) => void;
   onExplained: (explanation: Explanation, asked: string) => void;
   onReported: (explanation: Explanation) => void;
   onHidden: (term: string) => void;
@@ -43,8 +43,10 @@ type ExplanationCardProps = {
 
 /** Explains a term. Render it inside the article with a key that changes with the subject. */
 export function ExplanationCard(props: ExplanationCardProps) {
-  const { paperId, subject, articleRef, depth, explanations, onDepth, onExplained } = props;
-  const { explainError } = useSession();
+  const { paperId, subject, articleRef, explanations, onDepth, onExplained } = props;
+  const { profile, explainError } = useSession();
+  // Marking a term as understood must not replace the text the user is reading right now.
+  const [levelOf] = useState(() => props.levelOf);
   // The first step is the term in the article. The others are prerequisites the user opened.
   const [steps, setSteps] = useState<Step[]>([subject]);
   const [problem, setProblem] = useState<{ code: string; message: string } | null>(null);
@@ -53,7 +55,10 @@ export function ExplanationCard(props: ExplanationCardProps) {
   const [busy, setBusy] = useState(false);
 
   const step = steps[steps.length - 1];
+  const depth = props.chosenDepth ?? levelOf(step.term);
+  const isDeeper = props.chosenDepth === null && depth !== levelFor(profile.proficiency);
   const explanation = findSaved(explanations, step.term, depth);
+  const saved = props.statuses.find(({ key }) => key === explanation?.concept_key);
   const isLoading = !explanation && !problem;
 
   // Ask for what is missing. An answer that arrives late is still saved, but not shown
@@ -178,6 +183,11 @@ export function ExplanationCard(props: ExplanationCardProps) {
             </button>
           ))}
         </div>
+        {isDeeper && (
+          <p className="text-label text-secondary">
+            One level deeper, because you marked this as understood.
+          </p>
+        )}
       </header>
 
       <div className="flex flex-col gap-4 overflow-y-auto p-4">
@@ -218,6 +228,18 @@ export function ExplanationCard(props: ExplanationCardProps) {
               setSteps(stepTo(steps, term));
             }}
           />
+        )}
+        {explanation?.concept_key && (
+          <section className="flex flex-col gap-2 border-t border-line pt-3">
+            <h3 className="text-label text-secondary">How well do you know it?</h3>
+            <Understanding
+              key={explanation.concept_key}
+              conceptKey={explanation.concept_key}
+              status={saved?.status ?? "unknown"}
+              needsReview={saved?.needs_review ?? false}
+              onChanged={(status) => props.onStatus(explanation.concept_key!, status)}
+            />
+          </section>
         )}
         {explanation && (
           <footer className="flex flex-col gap-2 border-t border-line pt-3 text-label text-secondary">
