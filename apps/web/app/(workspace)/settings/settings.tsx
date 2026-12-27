@@ -7,6 +7,7 @@ import { SignOutButton } from "@/components/sign-out-button";
 import { TopicPicker } from "@/components/topic-picker";
 import { Button, ErrorNote, Field, INPUT } from "@/components/ui";
 import { ApiError, getProfile, type Proficiency, type Profile, updateProfile } from "@/lib/api";
+import { DEMO } from "@/lib/demo";
 import { PROFICIENCY_OPTIONS } from "@/lib/profile-options";
 import { DeleteAccount } from "./delete-account";
 import { MemorySettings } from "./memory";
@@ -98,7 +99,7 @@ export function Settings() {
               maxLength={80}
               required
             />
-            <Field id="email" label="Email address" value={profile.email} readOnly />
+            {!DEMO && <Field id="email" label="Email address" value={profile.email} readOnly />}
           </div>
           <div className="flex flex-col gap-1">
             <label htmlFor="proficiency" className="text-label">
@@ -142,12 +143,14 @@ export function Settings() {
         <Row title="Session" text="Sign out of PaperLens AI on this device.">
           <SignOutButton />
         </Row>
-        <Row
-          title="Delete account"
-          text="Permanently remove your account and everything in it. This cannot be undone."
-        >
-          <DeleteAccount />
-        </Row>
+        {!DEMO && (
+          <Row
+            title="Delete account"
+            text="Permanently remove your account and everything in it. This cannot be undone."
+          >
+            <DeleteAccount />
+          </Row>
+        )}
       </Section>
     </div>
   );

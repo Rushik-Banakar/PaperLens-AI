@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { errorMessage, getProfile, isSignedOut, type Profile } from "@/lib/api";
+import { DEMO, waitUntilAwake } from "@/lib/demo";
 import { Button, ErrorNote, PageLoading } from "./ui";
 
 type Session = {
@@ -28,6 +29,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [problem, setProblem] = useState("");
+  const [isWaking, setIsWaking] = useState(false);
 
   const explainError = useCallback(
     (error: unknown) => {
@@ -40,10 +42,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const load = useCallback(async () => {
     setProblem("");
     try {
-      setProfile(await getProfile());
+      setProfile(await getProfile().catch(wakeAndTryAgain));
     } catch (error) {
       if (isSignedOut(error)) router.replace("/sign-in");
       else setProblem(errorMessage(error));
+    } finally {
+      setIsWaking(false);
+    }
+
+    /** The demo's free server may be asleep. Anything else is a real problem. */
+    async function wakeAndTryAgain(error: unknown) {
+      if (!DEMO || isSignedOut(error)) throw error;
+      setIsWaking(true);
+      if (!(await waitUntilAwake())) throw error;
+      return getProfile();
     }
   }, [router]);
 
@@ -58,6 +70,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         <Button look="secondary" onClick={load}>
           Try again
         </Button>
+      </main>
+    );
+  }
+  if (isWaking) {
+    return (
+      <main className="flex min-h-screen items-center justify-center px-6 text-center">
+        <p role="status">Starting the free server. This can take half a minute.</p>
       </main>
     );
   }

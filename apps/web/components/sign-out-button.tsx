@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { errorMessage, logOut } from "@/lib/api";
+import { DEMO } from "@/lib/demo";
 import { Button } from "./ui";
 
 export function SignOutButton() {
@@ -30,7 +31,7 @@ export function SignOutButton() {
         </span>
       )}
       <Button look="secondary" busy={busy} onClick={signOut} className="whitespace-nowrap">
-        Sign out
+        {DEMO ? "Leave demo" : "Sign out"}
       </Button>
     </div>
   );

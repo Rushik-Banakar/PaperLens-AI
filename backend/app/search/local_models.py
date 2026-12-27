@@ -12,13 +12,15 @@ import threading
 import time
 from collections.abc import Callable
 from functools import partial
+from pathlib import Path
 from typing import Any
 
-from app.core.config import get_search_settings
+from app.core.config import get_demo_settings, get_search_settings
 
 EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
 RANKING_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"
 DIMENSIONS = 384
+PLAIN_FOLDER = "embedding"  # See download.py.
 THREADS = 4
 BATCH = 4  # Larger batches need much more memory and are not faster on a CPU.
 QUIET_SECONDS = 600
@@ -41,7 +43,9 @@ def count_tokens(text: str) -> int:
 
 
 def rate(question: str, passages: list[str], max_seconds: float) -> list[float] | None:
-    """How well each passage answers the question. None if the computer is too busy."""
+    """How well each passage answers the question. None if the computer is too busy or small."""
+    if get_demo_settings().demo_mode:
+        return None
     ranker = _ranker()  # Loading it takes a few seconds, but only the first time.
     deadline = time.monotonic() + max_seconds
     scores: list[float] = []
@@ -77,7 +81,13 @@ def _get(name: str, load: Callable[..., Any]) -> Any:
         if name not in _loaded:
             folder = get_search_settings().search_models_dir
             # Downloaded when the image is built, so the app never needs the internet for it.
-            _loaded[name] = load(cache_dir=folder, threads=THREADS, local_files_only=True)
+            options: dict[str, Any] = {"cache_dir": folder, "local_files_only": True}
+            plain = Path(folder or "") / PLAIN_FOLDER
+            if name == EMBEDDING_MODEL and folder and plain.is_dir():
+                options["specific_model_path"] = str(plain)
+            _loaded[name] = load(threads=THREADS, **options)
+        if get_demo_settings().demo_mode:  # Its server stops by itself when nobody comes.
+            return _loaded[name]
         if _timer:
             _timer.cancel()
         _timer = threading.Timer(QUIET_SECONDS, unload)

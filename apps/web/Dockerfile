@@ -9,6 +9,9 @@ RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 # Next.js fixes the address it forwards /api/v1 requests to during the build.
 ARG API_INTERNAL_URL
 ENV API_INTERNAL_URL=$API_INTERNAL_URL
+# "1" builds the website of the online demo.
+ARG NEXT_PUBLIC_DEMO=
+ENV NEXT_PUBLIC_DEMO=$NEXT_PUBLIC_DEMO
 COPY . .
 RUN npm run build
 

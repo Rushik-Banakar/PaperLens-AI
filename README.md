@@ -113,6 +113,10 @@ npm test
 npm run typecheck
 ```
 
+## Online demo
+
+The public demo runs on free servers. Visitors get a guest account with three ready papers for a day, and cannot add others, because reading a PDF needs more memory than a free server has. [How it is set up and protected](docs/DEPLOYMENT.md).
+
 ## Folders
 
 | Folder | Contents |
@@ -120,5 +124,6 @@ npm run typecheck
 | `apps/web` | Next.js frontend |
 | `backend` | FastAPI backend, the worker, and their tests |
 | `parser` | Reads PDFs in a sealed container |
+| `scripts` | Prepares the database of the online demo |
 | `evals` | Measures the AI quality with real papers |
 | `docs` | Product, design and technical documents |

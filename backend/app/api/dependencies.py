@@ -1,15 +1,42 @@
 """Checks that run before an API function."""
 
+import secrets
 from typing import Annotated
 
 from fastapi import Cookie, Depends, Request
 
 from app.accounts.sessions import CurrentUser, find_current_user
-from app.core.config import get_auth_settings
+from app.core.config import get_auth_settings, get_demo_settings
 from app.core.errors import AppError
 
 ACCESS_COOKIE = "paperlens_access"
 REFRESH_COOKIE = "paperlens_refresh"
+
+
+def require_website(request: Request) -> None:
+    """Online, only our website may call the API, except for the health check."""
+    secret = get_demo_settings().proxy_secret
+    if secret is None or request.url.path == "/api/v1/health":
+        return
+    sent = request.headers.get("x-proxy-secret", "")
+    if not secrets.compare_digest(sent.encode(), secret.get_secret_value().encode()):
+        raise AppError(403, "WEBSITE_ONLY", "Please use PaperLens AI through its website.")
+
+
+def find_visitor(request: Request) -> str:
+    """The network address of the visitor, to limit how often one of them can do something."""
+    if get_demo_settings().proxy_secret is not None:  # Then our website has set this header.
+        return request.headers.get("x-visitor-address", "unknown")[:100]
+    return request.client.host if request.client else "unknown"
+
+
+def not_in_demo() -> None:
+    if get_demo_settings().demo_mode:
+        raise AppError(
+            403,
+            "NOT_IN_DEMO",
+            "The online demo cannot do this. It works in the version that you run yourself.",
+        )
 
 
 def require_trusted_origin(request: Request) -> None:

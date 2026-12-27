@@ -4,8 +4,6 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from langchain_text_splitters import RecursiveCharacterTextSplitter
-
 from app.concepts.terms import without_references
 from app.papers.models import Block
 
@@ -26,6 +24,8 @@ class Passage:
 
 def build_passages(blocks: list[Block], count_tokens: Callable[[str], int]) -> list[Passage]:
     """Passages in reading order. A passage never crosses into another section."""
+    from langchain_text_splitters import RecursiveCharacterTextSplitter  # A slow import.
+
     splitter = RecursiveCharacterTextSplitter(
         separators=["\n", ". ", "; ", ", ", " ", ""],
         keep_separator="end",

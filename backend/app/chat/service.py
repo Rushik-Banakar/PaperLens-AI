@@ -5,6 +5,7 @@ import threading
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import timedelta
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import func, select, update
@@ -14,7 +15,6 @@ from sqlalchemy.orm import Session
 from app.accounts.service import get_level
 from app.ai import gateway
 from app.chat import prompt
-from app.chat.flow import FLOW, Context
 from app.chat.models import Conversation, Turn
 from app.chat.schemas import AskRequest
 from app.core.errors import AppError
@@ -23,6 +23,9 @@ from app.papers.models import Paper
 from app.papers.service import get_article, get_paper
 from app.search.indexer import VERSION as INDEX_VERSION
 from app.search.service import check_indexed
+
+if TYPE_CHECKING:
+    from app.chat.flow import Context
 
 HISTORY_TURNS = 3
 MAX_TURNS = 100  # Per conversation.
@@ -38,7 +41,7 @@ class Job:
     """An accepted question, ready to be answered."""
 
     turn: Turn
-    context: Context
+    context: "Context"
 
     @property
     def stop(self) -> threading.Event:
@@ -103,6 +106,8 @@ def accept(user_id: UUID, paper_id: UUID, request: AskRequest) -> Job:
                 other_papers = {row.id: row.title for row in rows}
     except IntegrityError:  # Another request with this ID, or the paper was just deleted.
         raise AppError(409, "TRY_AGAIN", "Something changed in the meantime. Try again.") from None
+    from app.chat.flow import Context  # A slow import, so not at the start.
+
     level = get_level(user_id)
     context = Context(user_id, level, paper, blocks, other_papers, history, selected, request.mode)
     return Job(turn, context)
@@ -114,6 +119,8 @@ def answer(job: Job) -> Iterator[dict]:
     If the browser goes away, this generator is closed. The part that was already written
     is then saved as "stopped".
     """
+    from app.chat.flow import FLOW
+
     turn, context = job.turn, job.context
     status = "stopped"  # Unless we get to the end.
     try:
@@ -149,7 +156,7 @@ def answer(job: Job) -> Iterator[dict]:
     yield {"type": "done", "turn": turn}
 
 
-def _first_query(turn: Turn, context: Context) -> str:
+def _first_query(turn: Turn, context: "Context") -> str:
     """A follow-up like "Why?" is only clear together with the question before it."""
     before = [context.history[-1]["question"]] if context.history else []
     selected = [context.selected["quote"][:300]] if context.selected else []

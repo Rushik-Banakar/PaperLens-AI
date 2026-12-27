@@ -126,6 +126,23 @@ def test_pictures_are_cut_from_the_right_place():
     assert cutter.cut(1, (900, 900, 950, 950)) is None
 
 
+def test_unusual_parts_do_not_stop_the_main_reader():
+    """One paper with a table of contents fell back to the basic reader."""
+    from docling_core.types.doc import BoundingBox, DoclingDocument, ProvenanceItem, Size, TableData
+    from docling_core.types.doc.labels import DocItemLabel
+
+    from parser.structured import StructuredReader
+
+    document = DoclingDocument(name="paper")
+    document.add_page(page_no=1, size=Size(width=612, height=792))
+    box = BoundingBox(l=100, t=100, r=300, b=200)
+    place = ProvenanceItem(page_no=1, bbox=box, charspan=(0, 0))
+    contents = document.add_table(TableData(), label=DocItemLabel.DOCUMENT_INDEX, prov=place)
+    block = StructuredReader._to_block(contents, document, PictureCutter(PDF))
+    assert (block["kind"], block["text"]) == ("table", "")
+    assert block["picture"]
+
+
 # --- Stopping bad work
 
 

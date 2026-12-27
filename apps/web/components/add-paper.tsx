@@ -4,6 +4,7 @@ import { FileText, FileUp, Link2, Upload, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type DragEvent, type FormEvent, useRef, useState } from "react";
 import { importPaper, uploadPaper } from "@/lib/api";
+import { DEMO } from "@/lib/demo";
 import { findFileProblem, formatSize } from "@/lib/papers";
 import { Modal } from "./modal";
 import { useSession } from "./session";
@@ -11,6 +12,7 @@ import { Button, ErrorNote, Field } from "./ui";
 
 export function AddPaperButton() {
   const [open, setOpen] = useState(false);
+  if (DEMO) return null; // Its papers are fixed.
   return (
     <>
       <Button onClick={() => setOpen(true)}>

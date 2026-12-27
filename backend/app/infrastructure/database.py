@@ -22,11 +22,12 @@ class Base(DeclarativeBase):
 @lru_cache
 def get_engine() -> Engine:
     """Create one engine (a pool of reusable connections) for the process."""
+    settings = get_database_settings()
     engine = create_engine(
-        get_database_settings().database_url,
+        settings.database_url,
         pool_pre_ping=True,  # Replace connections that died, e.g. after a DB restart.
         pool_timeout=3,
-        connect_args={"connect_timeout": 3},
+        connect_args=settings.connect_args,
         hide_parameters=True,  # Keep personal data out of error messages.
     )
     event.listen(engine, "checkin", _forget_owner)

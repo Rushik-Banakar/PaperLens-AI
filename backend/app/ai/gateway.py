@@ -25,7 +25,7 @@ from sqlalchemy.exc import OperationalError
 
 from app.accounts.service import has_ai_consent
 from app.ai.models import AiCall
-from app.core.config import get_ai_settings
+from app.core.config import get_ai_settings, get_demo_settings
 from app.core.errors import AppError
 from app.infrastructure.database import owner_session
 
@@ -35,6 +35,7 @@ Result = TypeVar("Result")
 
 URL = "https://api.groq.com/openai/v1/chat/completions"
 CALLS_PER_DAY = 60  # Per user. The free plan allows 100 per model for the whole app.
+DEMO_CALLS_PER_DAY = 12  # Per guest of the online demo.
 TIMEOUT = 10
 STREAM_SECONDS = 60  # The longest that writing one answer may take.
 DEFAULT_PAUSE = 60  # Seconds, when the provider does not say how long to wait.
@@ -322,7 +323,8 @@ def _check_daily_limit(user_id: UUID) -> None:
                 AiCall.outcome != "quota",  # Refused at once, so it did not use anything.
             )
         )
-    if count >= CALLS_PER_DAY:
+    limit = DEMO_CALLS_PER_DAY if get_demo_settings().demo_mode else CALLS_PER_DAY
+    if count >= limit:
         raise AppError(
             429,
             "DAILY_LIMIT",

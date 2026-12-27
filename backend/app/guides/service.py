@@ -3,6 +3,7 @@
 import logging
 from collections.abc import Iterator
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from sqlalchemy import delete, func, select
@@ -14,7 +15,7 @@ from app.ai import gateway
 from app.chat.prompt import READERS
 from app.core.errors import AppError
 from app.figures.finder import find_equations, find_figures
-from app.guides import checker, flow, prompt
+from app.guides import checker, prompt
 from app.guides.models import CodePart
 from app.guides.repositories import find_repositories
 from app.guides.schemas import (
@@ -34,6 +35,9 @@ from app.papers.service import get_article
 from app.search.context import as_json
 from app.search.service import check_indexed, find_for_topics
 
+if TYPE_CHECKING:
+    from app.guides import flow
+
 MAX_CHARACTERS = 10_000  # Of all passages in one request: about 2,500 tokens.
 MAX_STEPS = 12  # Together with the ones that the user adds.
 TIMEOUT = 30
@@ -47,7 +51,7 @@ logger = logging.getLogger(__name__)
 class Job:
     """An accepted request for a guide."""
 
-    context: flow.Context
+    context: "flow.Context"
     blocks: list[Block]
     with_picture: set[int]
     part: str
@@ -148,6 +152,8 @@ def look_for_repositories(user_id: UUID, paper_id: UUID) -> CodePart:
 
 def accept(user_id: UUID, paper_id: UUID, step_key: str) -> Job:
     """Every problem that we can know in advance appears here."""
+    from app.guides import flow  # A slow import, so not at the start.
+
     gateway.check_allowed(user_id)
     paper, rows = get_article(user_id, paper_id)
     check_indexed(paper)
@@ -167,6 +173,8 @@ def accept(user_id: UUID, paper_id: UUID, step_key: str) -> Job:
 
 def write_guide(job: Job, replace: bool) -> Iterator[dict]:
     """Yields events for the browser. If the browser goes away, nothing is saved."""
+    from app.guides import flow
+
     context = job.context
     user_id, paper_id = context.user_id, context.paper.id
     try:
@@ -203,7 +211,7 @@ def write_guide(job: Job, replace: bool) -> Iterator[dict]:
         yield {"type": "failed", "code": "INTERNAL_ERROR", "message": message}
 
 
-def _to_guide(state: flow.State, job: Job) -> Guide:
+def _to_guide(state: "flow.State", job: Job) -> Guide:
     """Everything the AI wrote is checked here. Places come only from passages that we sent."""
     passages, plan = state["passages"], state["plan"]
     code, numbers = checker.check_marks(

@@ -521,6 +521,11 @@ export function logIn(input: { email: string; password: string }) {
   return send<Profile>("POST", "/auth/login", input);
 }
 
+/** Signs the visitor in to a new guest account, only on the demo website. */
+export function startDemo() {
+  return send<Profile>("POST", "/demo");
+}
+
 export function logOut() {
   return send<void>("POST", "/auth/logout");
 }

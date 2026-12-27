@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AddPaperButton } from "@/components/add-paper";
+import { DemoCredits } from "@/components/demo";
 import { PaperList } from "@/components/paper-list";
 import { Button, ErrorNote, INPUT } from "@/components/ui";
 import { listPapers, type PaperList as Papers } from "@/lib/api";
+import { DEMO } from "@/lib/demo";
 import { isBusy, STATUS_LABELS } from "@/lib/papers";
 import { usePolled } from "@/lib/use-polled";
 
@@ -114,6 +116,7 @@ export function LibraryView() {
           </Button>
         </nav>
       )}
+      {DEMO && <DemoCredits />}
     </div>
   );
 }

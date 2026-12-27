@@ -6,6 +6,7 @@ import { useId, useState } from "react";
 import { useSession } from "@/components/session";
 import { Button, buttonClass, ErrorNote } from "@/components/ui";
 import { findArxivCopy, type FoundPaper, importPaper } from "@/lib/api";
+import { DEMO } from "@/lib/demo";
 import { describeAuthors, describeCitations, describeSources } from "@/lib/discovery";
 
 const SMALL = "!px-3 !py-1.5 !text-label";
@@ -94,6 +95,7 @@ export function FoundPaperCard({ paper, onAdded, onRelated }: FoundPaperCardProp
             In your library
           </Link>
         ) : (
+          !DEMO &&
           (arxiv_id || authors.length > 0) &&
           !isMissing && (
             <Button className={SMALL} busy={busy} onClick={add}>

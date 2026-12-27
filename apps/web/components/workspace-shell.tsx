@@ -14,6 +14,8 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
+import { DEMO } from "@/lib/demo";
+import { DemoNote } from "./demo";
 import { useSession } from "./session";
 import { SignOutButton } from "./sign-out-button";
 import { Logo, PageLoading } from "./ui";
@@ -81,7 +83,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             </span>
             <span className="min-w-0">
               <span className="block truncate text-label">{profile.display_name}</span>
-              <span className="block truncate text-small text-secondary">{profile.email}</span>
+              <span className="block truncate text-small text-secondary">{DEMO ? "Deleted after a day" : profile.email}</span>
             </span>
           </div>
         </aside>
@@ -116,6 +118,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             {links}
           </nav>
         </header>
+        {DEMO && <DemoNote />}
         <main className="flex-1 p-4 sm:p-6 md:p-8">{children}</main>
       </div>
     </div>

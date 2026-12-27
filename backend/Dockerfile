@@ -5,9 +5,10 @@ WORKDIR /app
 
 RUN pip install --no-cache-dir uv==0.7.6
 
-# Install dependencies first, so Docker reuses this layer when only code changes.
+# Install dependencies first, so Docker reuses this layer when only code changes. Compiling
+# them now makes every start faster.
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-cache
+RUN uv sync --frozen --no-dev --no-cache --compile-bytecode
 
 # The two small search models (about 150 MB). The app itself never downloads anything.
 ENV SEARCH_MODELS_DIR=/opt/models
@@ -21,6 +22,7 @@ ENV HF_HUB_OFFLINE=1
 COPY alembic.ini ./
 COPY migrations ./migrations
 COPY app ./app
+RUN python -m compileall -q app
 
 # Do not run the server as root.
 RUN useradd --system --uid 10001 appuser

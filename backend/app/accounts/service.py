@@ -86,7 +86,8 @@ def delete_account(user_id: UUID, password: str) -> None:
 
 def _check_password(email: str, password: str, message: str, status: int = 401) -> User:
     # Count the attempt before checking it, so parallel guesses cannot slip through.
-    _count_attempt(email)
+    message = "Too many attempts. Please wait a few minutes and try again."
+    count_attempt(email, MAX_LOGIN_ATTEMPTS, LOGIN_WINDOW, message)
     with anonymous_session() as db:
         user = db.scalar(select(User).where(User.email == email))
     if not verify_password(password, user.password_hash if user else None):
@@ -96,7 +97,8 @@ def _check_password(email: str, password: str, message: str, status: int = 401) 
     return user
 
 
-def _count_attempt(email: str) -> None:
+def count_attempt(key: str, most: int, window: timedelta, message: str) -> None:
+    """Raises an error if this happened too often. "key" is an email or another name."""
     with anonymous_session() as db:
         attempts, retry_after = db.execute(
             text("""
@@ -110,15 +112,10 @@ def _count_attempt(email: str) -> None:
                 RETURNING attempts,
                     ceil(extract(epoch FROM window_started_at + :window - now()))::int
             """),
-            {"email_hash": sha256(email), "window": LOGIN_WINDOW},
+            {"email_hash": sha256(key), "window": window},
         ).one()
-    if attempts > MAX_LOGIN_ATTEMPTS:
-        raise AppError(
-            429,
-            "TOO_MANY_ATTEMPTS",
-            "Too many attempts. Please wait a few minutes and try again.",
-            retry_after=max(retry_after, 1),
-        )
+    if attempts > most:
+        raise AppError(429, "TOO_MANY_ATTEMPTS", message, retry_after=max(retry_after, 1))
 
 
 def _load_profile(db: Session, user_id: UUID) -> ProfileResponse:

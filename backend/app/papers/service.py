@@ -10,6 +10,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
+from app.demo import service as demo
 from app.infrastructure.database import owner_session
 from app.notes.models import Note
 from app.papers import arxiv, problems
@@ -86,11 +87,14 @@ def get_paper(user_id: UUID, paper_id: UUID) -> Paper:
 
 def get_pdf(user_id: UUID, paper_id: UUID) -> bytes:
     with owner_session(user_id) as db:
+        paper = _find(db, user_id, paper_id)
         content = db.scalar(
             select(PaperFile.content).where(
                 PaperFile.owner_id == user_id, PaperFile.paper_id == paper_id
             )
         )
+    if content is None:  # The paper of a guest: its PDF is only in the demo account.
+        content = demo.demo_pdf(paper.content_hash)
     if content is None:
         raise _not_found()
     return content
@@ -112,6 +116,7 @@ def get_article(user_id: UUID, paper_id: UUID) -> tuple[Paper, list]:
 
 def get_picture(user_id: UUID, paper_id: UUID, position: int) -> bytes:
     with owner_session(user_id) as db:
+        paper = _find(db, user_id, paper_id)
         png = db.scalar(
             select(BlockPicture.png)
             .join(Block, Block.id == BlockPicture.block_id)
@@ -119,6 +124,8 @@ def get_picture(user_id: UUID, paper_id: UUID, position: int) -> bytes:
                 Block.owner_id == user_id, Block.paper_id == paper_id, Block.position == position
             )
         )
+    if png == b"":  # The paper of a guest.
+        png = demo.demo_picture(paper.content_hash, position)
     if png is None:
         raise AppError(404, "PICTURE_NOT_FOUND", "This picture does not exist.")
     return png

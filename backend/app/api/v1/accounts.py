@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Response, status
+from fastapi import APIRouter, Cookie, Depends, Response, status
 
 from app.accounts import service, sessions
 from app.accounts.schemas import (
@@ -14,7 +14,7 @@ from app.accounts.schemas import (
     UpdateProfileRequest,
 )
 from app.accounts.sessions import REFRESH_TOKEN_LIFETIME, SessionTokens
-from app.api.dependencies import ACCESS_COOKIE, REFRESH_COOKIE, SignedInUser
+from app.api.dependencies import ACCESS_COOKIE, REFRESH_COOKIE, SignedInUser, not_in_demo
 from app.core.config import get_auth_settings
 from app.core.errors import AppError
 from app.core.security import ACCESS_TOKEN_LIFETIME
@@ -27,17 +27,21 @@ REFRESH_PATH = "/api/v1/auth"  # Only sent where it is needed.
 RefreshCookie = Annotated[str | None, Cookie(alias=REFRESH_COOKIE)]
 
 
-@router.post("/auth/register", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/auth/register",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(not_in_demo)],
+)
 def register(request: RegisterRequest, response: Response) -> ProfileResponse:
     profile, tokens = service.register(request)
-    _set_cookies(response, tokens)
+    set_cookies(response, tokens)
     return profile
 
 
-@router.post("/auth/login")
+@router.post("/auth/login", dependencies=[Depends(not_in_demo)])
 def log_in(request: LoginRequest, response: Response) -> ProfileResponse:
     profile, tokens = service.log_in(request.email, request.password.get_secret_value())
-    _set_cookies(response, tokens)
+    set_cookies(response, tokens)
     return profile
 
 
@@ -46,7 +50,7 @@ def refresh(response: Response, refresh_token: RefreshCookie = None) -> SessionR
     tokens = sessions.renew_session(refresh_token)
     if tokens is None:
         raise AppError(401, "NOT_SIGNED_IN", "Please sign in.")
-    _set_cookies(response, tokens)
+    set_cookies(response, tokens)
     return SessionResponse(expires_in=int(ACCESS_TOKEN_LIFETIME.total_seconds()))
 
 
@@ -72,7 +76,7 @@ def delete_me(user: SignedInUser, request: DeleteAccountRequest, response: Respo
     _clear_cookies(response)
 
 
-def _set_cookies(response: Response, tokens: SessionTokens) -> None:
+def set_cookies(response: Response, tokens: SessionTokens) -> None:
     for name, value, path, lifetime in (
         (ACCESS_COOKIE, tokens.access_token, ACCESS_PATH, ACCESS_TOKEN_LIFETIME),
         (REFRESH_COOKIE, tokens.refresh_token, REFRESH_PATH, REFRESH_TOKEN_LIFETIME),

@@ -4,10 +4,10 @@ from typing import Annotated
 from urllib.parse import quote, unquote
 from uuid import UUID
 
-from fastapi import APIRouter, Header, Query, Request, Response, status
+from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
 
-from app.api.dependencies import SignedInUser
+from app.api.dependencies import SignedInUser, not_in_demo
 from app.core.errors import AppError
 from app.papers import service
 from app.papers.schemas import (
@@ -27,6 +27,7 @@ router = APIRouter(prefix="/papers", tags=["papers"])
 @router.post(
     "",
     status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(not_in_demo)],
     openapi_extra={
         "requestBody": {
             "required": True,
@@ -47,7 +48,11 @@ async def upload_paper(
     return AddedPaperResponse(paper=PaperResponse.from_paper(paper), already_existed=existed)
 
 
-@router.post("/import", status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/import",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(not_in_demo)],
+)
 def import_paper(user: SignedInUser, request: ImportRequest) -> AddedPaperResponse:
     paper, existed = service.import_from_arxiv(user.id, request.arxiv)
     return AddedPaperResponse(paper=PaperResponse.from_paper(paper), already_existed=existed)
@@ -113,7 +118,11 @@ def cancel(user: SignedInUser, paper_id: UUID) -> PaperResponse:
     return PaperResponse.from_paper(service.cancel(user.id, paper_id))
 
 
-@router.post("/{paper_id}/retry", status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/{paper_id}/retry",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(not_in_demo)],
+)
 def retry(user: SignedInUser, paper_id: UUID) -> PaperResponse:
     return PaperResponse.from_paper(service.retry(user.id, paper_id))
 

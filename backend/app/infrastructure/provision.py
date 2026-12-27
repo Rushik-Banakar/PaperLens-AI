@@ -22,7 +22,7 @@ def provision_app_role(app_password: str) -> None:
         user=settings.postgres_user,
         password=settings.postgres_password.get_secret_value(),
         dbname=settings.postgres_db,
-        connect_timeout=5,
+        **settings.connect_args,
     ) as connection:
         role = sql.Identifier(APP_ROLE)
         exists = connection.execute(
@@ -31,12 +31,17 @@ def provision_app_role(app_password: str) -> None:
         if not exists:
             connection.execute(sql.SQL("CREATE ROLE {}").format(role))
         connection.execute(
-            # NOBYPASSRLS: this user can never skip the "only your own rows" rules.
-            sql.SQL(
-                "ALTER ROLE {} LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT "
-                "NOCREATEDB NOCREATEROLE PASSWORD {}"
-            ).format(role, sql.Literal(app_password))
+            sql.SQL("ALTER ROLE {} LOGIN NOINHERIT NOCREATEDB NOCREATEROLE PASSWORD {}").format(
+                role, sql.Literal(app_password)
+            )
         )
+        # This user must never skip the "only your own rows" rules. New roles cannot, and at a
+        # hosting service the owner is not allowed to change it, so only check it.
+        is_too_strong = connection.execute(
+            "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = %s", (APP_ROLE,)
+        ).fetchone()[0]
+        if is_too_strong:
+            raise RuntimeError(f"The role {APP_ROLE} can skip the row rules. Delete it first.")
 
 
 if __name__ == "__main__":

@@ -7,8 +7,10 @@ import {
   Quote,
 } from "lucide-react";
 import Link from "next/link";
+import { DemoCredits, StartDemo } from "@/components/demo";
 import { ReaderPreview } from "@/components/reader-preview";
 import { buttonClass, Logo } from "@/components/ui";
+import { DEMO } from "@/lib/demo";
 
 // Only what version 1 offers. Later features join this list when they are built.
 const FEATURES: { icon: LucideIcon; title: string; text: string }[] = [
@@ -63,14 +65,16 @@ export default function LandingPage() {
               How It Works
             </a>
           </nav>
-          <div className="flex items-center gap-2">
-            <Link href="/sign-in" className={buttonClass("quiet", "whitespace-nowrap max-sm:px-2")}>
-              Sign In
-            </Link>
-            <Link href="/sign-up" className={buttonClass("primary", "whitespace-nowrap max-sm:hidden")}>
-              Get Started
-            </Link>
-          </div>
+          {!DEMO && (
+            <div className="flex items-center gap-2">
+              <Link href="/sign-in" className={buttonClass("quiet", "whitespace-nowrap max-sm:px-2")}>
+                Sign In
+              </Link>
+              <Link href="/sign-up" className={buttonClass("primary", "whitespace-nowrap max-sm:hidden")}>
+                Get Started
+              </Link>
+            </div>
+          )}
         </div>
       </header>
 
@@ -82,9 +86,13 @@ export default function LandingPage() {
           <p className="mt-4 text-pretty text-center text-secondary">
             An intelligent research and learning workspace for AI and machine learning engineers.
           </p>
-          <Link href="/sign-up" className={buttonClass("primary", "mt-6")}>
-            Get Started
-          </Link>
+          {DEMO ? (
+            <StartDemo />
+          ) : (
+            <Link href="/sign-up" className={buttonClass("primary", "mt-6")}>
+              Get Started
+            </Link>
+          )}
           <ReaderPreview />
         </section>
 
@@ -132,6 +140,11 @@ export default function LandingPage() {
           <span className="font-medium">PaperLens AI</span>
           <span className="text-secondary">© 2026</span>
         </p>
+        {DEMO && (
+          <div className="mx-auto max-w-7xl px-4 pb-6 sm:px-8">
+            <DemoCredits />
+          </div>
+        )}
       </footer>
     </>
   );

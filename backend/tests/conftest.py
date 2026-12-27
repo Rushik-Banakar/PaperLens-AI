@@ -15,7 +15,12 @@ from helpers import FakeAi, FakeSearchModels
 from testcontainers.community.postgres import PostgresContainer
 
 from app.ai import gateway
-from app.core.config import get_ai_settings, get_auth_settings, get_database_settings
+from app.core.config import (
+    get_ai_settings,
+    get_auth_settings,
+    get_database_settings,
+    get_demo_settings,
+)
 from app.infrastructure.database import get_engine
 from app.infrastructure.provision import provision_app_role
 from app.main import app
@@ -30,6 +35,7 @@ def clear_caches():
     get_ai_settings.cache_clear()
     get_auth_settings.cache_clear()
     get_database_settings.cache_clear()
+    get_demo_settings.cache_clear()
     get_engine.cache_clear()
 
 

@@ -15,6 +15,7 @@ KINDS = {
     "list_item": "list_item",
     "formula": "equation",
     "table": "table",
+    "document_index": "table",  # A table of contents.
     "picture": "figure",
     "chart": "figure",
     "code": "code",
@@ -65,8 +66,10 @@ class StructuredReader:
         elif kind == "figure":
             block["text"] = ""
         else:
-            # Docling leaves equations empty and keeps their raw text in "orig".
-            block["text"] = clean(item.text or item.orig)
+            # Docling leaves equations empty and keeps their raw text in "orig". A few kinds, such
+            # as forms, have no text at all.
+            text = getattr(item, "text", "") or getattr(item, "orig", "")
+            block["text"] = clean(text)
         marker = clean(getattr(item, "marker", ""))
         if any(c.isalnum() for c in marker):
             # Docling removes the number of a list item, but papers refer to it: "see [13]".
