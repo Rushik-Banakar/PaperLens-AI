@@ -118,12 +118,19 @@ def ask(
 
 
 def write(
-    user_id: UUID, task: str, instructions: str, content: str, on_text: Callable[[str], bool]
+    user_id: UUID,
+    task: str,
+    instructions: str,
+    content: str,
+    on_text: Callable[[str], bool],
+    max_tokens: int = 1000,
+    patience: float = 0,
 ) -> str:
     """Let a model write text, and pass on each piece at once. Returns the name of the model.
 
     "on_text" returns False to stop early. The second model can only help out before the
     first piece: after that, the user has already seen the beginning of an answer.
+    "patience" is the same as in "ask".
     """
     has_begun = False
 
@@ -131,6 +138,7 @@ def write(
         nonlocal has_begun
         request = _request(model, instructions, content)
         request |= {"stream": True, "stream_options": {"include_usage": True}}
+        request["max_completion_tokens"] = max_tokens
         deadline = time.monotonic() + STREAM_SECONDS
         with (
             new_client() as client,
@@ -154,7 +162,9 @@ def write(
         if not has_begun:
             raise _CallFailed("invalid_answer")
 
-    return _try_models(user_id, task, call, may_try_next=lambda: not has_begun)[1]
+    return _try_models(user_id, task, call, may_try_next=lambda: not has_begun, patience=patience)[
+        1
+    ]
 
 
 def can_see(model_name: str) -> bool:

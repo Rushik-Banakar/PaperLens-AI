@@ -75,15 +75,15 @@ function parseLine(line: string): Inline[] {
 }
 
 /** Collects pieces of a "server-sent events" stream, and returns the complete events. */
-export class EventReader {
+export class EventReader<Event = ChatEvent> {
   private waiting = "";
 
-  read(piece: string): ChatEvent[] {
+  read(piece: string): Event[] {
     const parts = (this.waiting + piece).split("\n\n");
     this.waiting = parts.pop() ?? "";
     return parts
       .filter((part) => part.startsWith("data: "))
-      .map((part) => JSON.parse(part.slice("data: ".length)) as ChatEvent);
+      .map((part) => JSON.parse(part.slice("data: ".length)) as Event);
   }
 }
 

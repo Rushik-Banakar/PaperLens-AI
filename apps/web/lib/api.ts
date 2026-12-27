@@ -425,6 +425,78 @@ export type MemoryNote = { id: string; text: string; changed_at: string };
 export type RememberedConcept = NamedConcept & { changed_at: string };
 export type Memory = { notes: MemoryNote[]; concepts: RememberedConcept[] };
 
+export type Statement = { text: string; places: EquationPlace[] };
+export type CodeStep = Statement & {
+  key: string;
+  title: string;
+  /** Added by the user, so the roadmap says nothing about it. */
+  is_own: boolean;
+};
+export type CodeGuide = {
+  overview: Statement;
+  steps: Statement[];
+  pseudocode: string[];
+  /** Without a place, the size is only an example. */
+  symbols: { name: string; size: number; meaning: string; place: EquationPlace | null }[];
+  /** "example" is empty if the backend could not calculate it. */
+  shapes: { name: string; shape: string; example: string; role: string }[];
+  concepts: string[];
+  code: string;
+  /** The passages behind marks like [C2] in the code. */
+  sources: (EquationPlace & { number: number; quote: string })[];
+  assumptions: string[];
+  /** What the check still found after the last correction. */
+  mistakes: { line: number; text: string }[];
+  corrections: number;
+  equations: (EquationPlace & { number: string })[];
+  figures: (EquationPlace & { label: string })[];
+};
+export type CodeValidation = {
+  experiments: {
+    title: string;
+    task: string;
+    dataset: string;
+    metric: string;
+    paper_result: Statement | null;
+    expectation: string;
+  }[];
+  missing: string[];
+  hardware: Statement | null;
+  small_version: string;
+};
+export type Repository = {
+  name: string;
+  url: string;
+  /** The authors call it their own code. */
+  is_official: boolean;
+  found_in: "paper" | "arxiv";
+  quote: string;
+  place: EquationPlace | null;
+  state: "found" | "missing" | "unchecked";
+  description: string;
+  stars: number | null;
+  license: string;
+  is_archived: boolean;
+};
+export type CodeRoadmapPart = Written & { content: { steps: CodeStep[] } };
+export type CodeGuidePart = Written & { step: string; content: CodeGuide };
+export type CodeValidationPart = Written & { content: CodeValidation };
+export type RepositoriesPart = { created_at: string; content: { items: Repository[] } };
+export type PaperCode = {
+  title: string;
+  arxiv_id: string | null;
+  roadmap: CodeRoadmapPart | null;
+  guides: CodeGuidePart[];
+  validation: CodeValidationPart | null;
+  repositories: RepositoriesPart | null;
+};
+export type GuideStage = "finding" | "planning" | "looking_up" | "writing" | "checking" | "fixing";
+export type GuideEvent =
+  | { type: "stage"; stage: GuideStage }
+  | { type: "text"; text: string }
+  | { type: "done"; guide: CodeGuidePart }
+  | { type: "failed"; code: string; message: string };
+
 export type PaperList = { items: Paper[]; total: number };
 export type AddedPaper = { paper: Paper; already_existed: boolean };
 
@@ -572,11 +644,19 @@ export async function askQuestion(
   onEvent: (event: ChatEvent) => void,
   signal: AbortSignal,
 ): Promise<void> {
-  const response = await renewIfNeeded(() =>
-    request("POST", `/papers/${paperId}/questions`, question, signal),
-  );
+  await stream(`/papers/${paperId}/questions`, question, onEvent, signal);
+}
+
+/** Passes on "server-sent events" until the last one, which is "done" or "failed". */
+async function stream<Event extends { type: string }>(
+  path: string,
+  body: object,
+  onEvent: (event: Event) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  const response = await renewIfNeeded(() => request("POST", path, body, signal));
   const reader = response.body?.pipeThrough(new TextDecoderStream()).getReader();
-  const events = new EventReader();
+  const events = new EventReader<Event>();
   let isDone = false;
   try {
     while (reader) {
@@ -584,7 +664,7 @@ export async function askQuestion(
       if (done) break;
       for (const event of events.read(value)) {
         onEvent(event);
-        isDone ||= event.type === "done";
+        isDone ||= event.type === "done" || event.type === "failed";
       }
     }
   } catch {
@@ -642,6 +722,39 @@ export function analyzeFigure(paperId: string, position: number, replace: boolea
 export function askAboutFigure(paperId: string, position: number, question: string) {
   const path = `/papers/${paperId}/figures/${position}/questions`;
   return sendSignedIn<FigureQuestion>("POST", path, { question });
+}
+
+/** Everything about building the paper that was already written. */
+export function getCode(paperId: string) {
+  return sendSignedIn<PaperCode>("GET", `/papers/${encodeURIComponent(paperId)}/code`);
+}
+
+/** Replacing a roadmap also deletes its guides. */
+export function writeCodeRoadmap(paperId: string, replace: boolean) {
+  return sendSignedIn<CodeRoadmapPart>("POST", `/papers/${paperId}/code/roadmap`, { replace });
+}
+
+export function addCodeStep(paperId: string, title: string) {
+  return sendSignedIn<CodeRoadmapPart>("POST", `/papers/${paperId}/code/steps`, { title });
+}
+
+export function writeCodeValidation(paperId: string, replace: boolean) {
+  return sendSignedIn<CodeValidationPart>("POST", `/papers/${paperId}/code/validation`, { replace });
+}
+
+export function findRepositories(paperId: string) {
+  return sendSignedIn<RepositoriesPart>("POST", `/papers/${paperId}/code/repositories`);
+}
+
+/** Reports the guide while it is being written. Abort the signal to stop it. */
+export function writeCodeGuide(
+  paperId: string,
+  step: string,
+  replace: boolean,
+  onEvent: (event: GuideEvent) => void,
+  signal: AbortSignal,
+) {
+  return stream(`/papers/${paperId}/code/guides`, { step, replace }, onEvent, signal);
 }
 
 export function searchPapers(question: string, filters: SearchFilters, page: number) {

@@ -1,5 +1,6 @@
 """Find the passages that answer a question (hybrid search, see ADR-016)."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -83,3 +84,31 @@ def find(user_id: UUID, paper_ids: list[UUID], question: str, limit: int) -> lis
             points[row.id] = points.get(row.id, 0) + 1 / (RANK_CONSTANT + rank)
     best = sorted(hits.values(), key=lambda hit: (-points[hit.id], str(hit.id)))
     return best[:limit]
+
+
+def find_for_topics(
+    user_id: UUID, paper_id: UUID, queries: Iterable[str], max_characters: int
+) -> list[Hit]:
+    """The start of a paper, and the best passages for each query in turn, in reading order."""
+    start = load_passages(user_id, paper_id)[:2]
+    found = [find(user_id, [paper_id], query, 4) for query in queries]
+    in_turn = [hits[rank] for rank in range(4) for hits in found if rank < len(hits)]
+    chosen: dict[UUID, Hit] = {}
+    size = 0
+    for hit in start + in_turn:
+        if hit.id not in chosen and size + len(hit.text) <= max_characters:
+            chosen[hit.id] = hit
+            size += len(hit.text)
+    return sorted(chosen.values(), key=lambda hit: hit.position)
+
+
+def load_passages(user_id: UUID, paper_id: UUID) -> list[Hit]:
+    """All passages of a paper in reading order."""
+    columns = [getattr(StoredPassage, name) for name in Hit.__dataclass_fields__ if name != "score"]
+    with owner_session(user_id) as db:
+        rows = db.execute(
+            select(*columns)
+            .where(StoredPassage.owner_id == user_id, StoredPassage.paper_id == paper_id)
+            .order_by(StoredPassage.position, StoredPassage.id)
+        ).all()
+    return [Hit(**row._mapping) for row in rows]

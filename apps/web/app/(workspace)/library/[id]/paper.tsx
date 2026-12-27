@@ -7,6 +7,7 @@ import {
   CircleAlert,
   CircleCheck,
   CircleDot,
+  CodeXml,
   Columns3,
   Info,
   ListTree,
@@ -82,6 +83,12 @@ export function PaperView({ id }: { id: string }) {
                 <Link href={`/library/${paper.id}/summary`} className={buttonClass("secondary")}>
                   <ListTree aria-hidden="true" className="size-4" strokeWidth={1.75} />
                   Summary
+                </Link>
+              )}
+              {isReadable(paper) && (
+                <Link href={`/library/${paper.id}/code`} className={buttonClass("secondary")}>
+                  <CodeXml aria-hidden="true" className="size-4" strokeWidth={1.75} />
+                  Research-to-Code
                 </Link>
               )}
               {isReadable(paper) && (

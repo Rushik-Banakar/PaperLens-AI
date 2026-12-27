@@ -16,8 +16,7 @@ from app.core.errors import AppError
 from app.infrastructure.database import owner_session
 from app.papers.models import Block, Paper
 from app.papers.service import get_article
-from app.search.models import StoredPassage
-from app.search.service import Hit, check_indexed, find
+from app.search.service import Hit, check_indexed, find_for_topics, load_passages
 from app.summaries import prompt
 from app.summaries.models import Summary
 
@@ -70,7 +69,9 @@ def summarize(user_id: UUID, paper_id: UUID, part: str, replace: bool) -> Summar
             passages, coverage = _read_section(user_id, paper, section)
         else:
             topics, length = prompt.PARTS[part], "1 to 3 sentences"
-            passages, coverage = _find_passages(user_id, paper, topics), 100
+            queries = [topic.query for topic in topics]
+            passages = find_for_topics(user_id, paper.id, queries, MAX_CHARACTERS)
+            coverage = 100
         answer, model = gateway.ask(
             user_id,
             "summary",
@@ -106,25 +107,11 @@ def find_sections(blocks: list[Block]) -> list[Section]:
     ]
 
 
-def _find_passages(user_id: UUID, paper: Paper, topics: list[prompt.Topic]) -> list[Hit]:
-    """The start of the paper, and the best passages for each topic in turn."""
-    start = _load_passages(user_id, paper.id)[:2]
-    found = [find(user_id, [paper.id], topic.query, 4) for topic in topics]
-    in_turn = [hits[rank] for rank in range(4) for hits in found if rank < len(hits)]
-    chosen: dict[UUID, Hit] = {}
-    size = 0
-    for hit in start + in_turn:
-        if hit.id not in chosen and size + len(hit.text) <= MAX_CHARACTERS:
-            chosen[hit.id] = hit
-            size += len(hit.text)
-    return sorted(chosen.values(), key=lambda hit: hit.position)
-
-
 def _read_section(user_id: UUID, paper: Paper, section: Section) -> tuple[list[Hit], int]:
     """All passages of a section. From a very long one, some are left out evenly."""
     passages = [
         passage
-        for passage in _load_passages(user_id, paper.id)
+        for passage in load_passages(user_id, paper.id)
         if section.position < passage.position < section.end
     ]
     total = sum(len(passage.text) for passage in passages)
@@ -137,17 +124,6 @@ def _read_section(user_id: UUID, paper: Paper, section: Section) -> tuple[list[H
             kept.append(passage)
             taken += len(passage.text)
     return kept, round(100 * taken / max(total, 1))
-
-
-def _load_passages(user_id: UUID, paper_id: UUID) -> list[Hit]:
-    columns = [getattr(StoredPassage, name) for name in Hit.__dataclass_fields__ if name != "score"]
-    with owner_session(user_id) as db:
-        rows = db.execute(
-            select(*columns)
-            .where(StoredPassage.owner_id == user_id, StoredPassage.paper_id == paper_id)
-            .order_by(StoredPassage.position, StoredPassage.id)
-        ).all()
-    return [Hit(**row._mapping) for row in rows]
 
 
 def _check(topic: str, item: prompt.Item | None, passages: list[Hit]) -> dict:

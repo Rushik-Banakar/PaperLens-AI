@@ -2,9 +2,10 @@
 
 import { ArrowUp, ArrowUpRight, Bookmark, BookmarkCheck, ScanEye } from "lucide-react";
 import Link from "next/link";
-import { type FormEvent, type MouseEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { type Problem, Progress, Section, shortModelName } from "@/components/explorer";
 import { MathText } from "@/components/math";
+import { PlaceLink } from "@/components/place-link";
 import { useSession } from "@/components/session";
 import { Button, buttonClass, ErrorNote, INPUT } from "@/components/ui";
 import {
@@ -12,20 +13,14 @@ import {
   ApiError,
   askAboutFigure,
   createNote,
-  type EquationPlace,
-  type Explanation,
   type Figure,
   type FigureAnalysis,
   type FigureContent,
-  getConcepts,
   getFigure,
 } from "@/lib/api";
 import { describePlace } from "@/lib/chat";
-import { asNote, type Known, remember } from "@/lib/explanations";
 import { figureAsNote, figureName, PART_TITLES } from "@/lib/figures";
-import { ExplanationCard } from "../read/explanation-card";
-import { useLevels } from "../read/use-levels";
-import { anchorOf, type Subject } from "../read/use-term-hover";
+import { GoodToKnow } from "../read/good-to-know";
 
 const LOOKING = "Looking at it... The free plan can make this take up to a minute.";
 const NOTHING: FigureContent = { mentions: [], analysis: null, questions: [] };
@@ -371,7 +366,7 @@ function Explained({ paperId, analysis, what, onLookAgain }: ExplainedProps) {
         </Section>
       )}
 
-      {content.concepts.length > 0 && <Concepts paperId={paperId} names={content.concepts} />}
+      {content.concepts.length > 0 && <GoodToKnow paperId={paperId} names={content.concepts} />}
 
       <p className="flex flex-wrap gap-x-4 gap-y-1 border-b border-line px-5 py-4 text-label text-secondary">
         <span>
@@ -386,110 +381,10 @@ function Explained({ paperId, analysis, what, onLookAgain }: ExplainedProps) {
   );
 }
 
-/** Concepts to know first. Each opens the same card as a term in the reader. */
-function Concepts({ paperId, names }: { paperId: string; names: string[] }) {
-  const container = useRef<HTMLDivElement>(null);
-  const [subject, setSubject] = useState<Subject | null>(null);
-  const [levels, setStatuses] = useLevels([]);
-  const [explanations, setExplanations] = useState<Known[]>([]);
-
-  useEffect(() => {
-    // Without the saved ones, the card asks the server, which also returns saved ones.
-    getConcepts(paperId).then(
-      ({ explanations: saved, statuses }) => {
-        setExplanations(saved);
-        setStatuses(statuses);
-      },
-      () => {},
-    );
-  }, [paperId, setStatuses]);
-
-  useEffect(() => {
-    if (!subject) return;
-    const onKeyDown = (event: KeyboardEvent) => event.key === "Escape" && setSubject(null);
-    const onPointerDown = (event: PointerEvent) => {
-      if (!(event.target as Element).closest("[data-explainer]")) setSubject(null);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("pointerdown", onPointerDown);
-    };
-  }, [subject]);
-
-  function open(event: MouseEvent<HTMLButtonElement>, term: string) {
-    if (!container.current) return;
-    const anchor = anchorOf(container.current, event.currentTarget.getBoundingClientRect());
-    setSubject({ term, position: null, anchor });
-  }
-
-  async function saveAsNote(explanation: Explanation): Promise<boolean> {
-    try {
-      await createNote({ paper_id: paperId, kind: "note", body: asNote(explanation) });
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  return (
-    <Section title="Good to know first">
-      <div ref={container} className="relative">
-        <ul className="flex flex-wrap gap-2">
-          {names.map((concept) => (
-            <li key={concept}>
-              <button
-                type="button"
-                onClick={(event) => open(event, concept)}
-                className="rounded bg-highlight px-3 py-1 text-left text-label hover:bg-line"
-              >
-                {concept}
-              </button>
-            </li>
-          ))}
-        </ul>
-        {subject && (
-          <ExplanationCard
-            key={subject.term}
-            paperId={paperId}
-            subject={subject}
-            articleRef={container}
-            {...levels}
-            explanations={explanations}
-            takeFocus
-            onExplained={(explanation, asked) =>
-              setExplanations((all) => remember(all, explanation, asked))
-            }
-            onReported={(old) => setExplanations((all) => all.filter(({ id }) => id !== old.id))}
-            onHidden={() => {}}
-            onSave={saveAsNote}
-            onGoTo={(position) =>
-              window.location.assign(`/library/${paperId}/read#block-${position}`)
-            }
-            onClose={() => setSubject(null)}
-          />
-        )}
-      </div>
-    </Section>
-  );
-}
-
 function CheckNumbers({ what }: { what: string }) {
   return (
     <span className="mt-0.5 block text-label text-secondary">
       Not every number here is in the text of the paper. Check it in the {what}.
     </span>
-  );
-}
-
-function PlaceLink({ paperId, place }: { paperId: string; place: EquationPlace }) {
-  return (
-    <Link
-      href={`/library/${paperId}/read#block-${place.position}`}
-      className="text-label text-accent underline hover:text-ink"
-    >
-      {describePlace(place)}
-    </Link>
   );
 }

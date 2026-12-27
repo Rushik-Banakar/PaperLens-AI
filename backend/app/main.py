@@ -11,6 +11,7 @@ from app.api.v1.discovery import router as discovery_router
 from app.api.v1.equations import router as equations_router
 from app.api.v1.figures import router as figures_router
 from app.api.v1.graph import router as graph_router
+from app.api.v1.guides import router as guides_router
 from app.api.v1.health import router as health_router
 from app.api.v1.memory import router as memory_router
 from app.api.v1.notes import router as notes_router
@@ -37,3 +38,4 @@ app.include_router(discovery_router, prefix="/api/v1")
 app.include_router(comparisons_router, prefix="/api/v1")
 app.include_router(graph_router, prefix="/api/v1")
 app.include_router(memory_router, prefix="/api/v1")
+app.include_router(guides_router, prefix="/api/v1")

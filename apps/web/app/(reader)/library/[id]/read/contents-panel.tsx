@@ -57,6 +57,13 @@ export function ContentsPanel({ paper, blocks, position, onGoTo, onClose }: Cont
           >
             Figures
           </Link>
+          <span className="text-small text-secondary"> · </span>
+          <Link
+            href={`/library/${paper.id}/code`}
+            className="text-small text-secondary hover:text-ink hover:underline"
+          >
+            Code
+          </Link>
         </div>
         <nav aria-label="Sections" className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-3">
           {headings.map((heading) => (
