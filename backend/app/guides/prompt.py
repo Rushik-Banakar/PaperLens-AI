@@ -14,7 +14,7 @@ from app.search.passages import for_prompt
 from app.search.service import Hit
 from app.summaries.prompt import without_invented_numbers
 
-VERSION = 1  # Increase this after changing the prompts. Saved parts are then "outdated".
+VERSION = 2  # Increase this after changing the prompts. Saved parts are then "outdated".
 FENCE = "```"
 LINE_NUMBER = re.compile(r"\d+: ?")
 
@@ -35,6 +35,7 @@ builds them. A part comes after the parts that it needs. Each one is
 {{"title": "2 to 5 words", "text": "one sentence: what this part does", "sources": [1, 4]}}.
 - Only parts of the method, for which one writes a class or a function: layers, blocks, the whole
   model, the loss, the optimizer or learning rate schedule. Not datasets, results or evaluation.
+- Not parts of older methods that the paper only explains, compares with or replaces.
 - Use the names from the paper, and only facts from the passages.
 - "sources": the numbers of the passages that describe this part.
 - If the paper has no method that one can write as code, for example a survey, use [].
@@ -83,8 +84,9 @@ Write one Python code block that starts with ```python and ends with ```. No oth
 - Every nn.Module calls super().__init__() and has a forward() method. Define everything you use.
 - Write the shape in a comment after lines that change it, with the symbols of the plan, such as
   # (B, h, L, d_k)
-- Where the code follows the paper, end a comment with the number of the passage, such as
-  # scaled by sqrt(d_k) [C2]
+- Where the code follows the paper, say in a comment what this line does and end it with the number
+  of the passage, in the form
+  # <what this line does> [C2]
   Do this for the most important choices and for every number that comes from the paper.
 - If the code needs a detail that the paper does not give, choose something usual and say so in a
   comment on its own line, such as
