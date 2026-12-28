@@ -111,14 +111,24 @@ def test_clicking_again_goes_on_with_the_same_demo(visit):
     assert (again.status_code, again.json()["id"]) == (200, first["id"])
 
 
-def test_limits_for_one_visitor_and_for_all(visit, monkeypatch):
-    for _ in range(demo.STARTS_PER_VISITOR):
+def test_one_connection_cannot_start_endless_demos(visit, monkeypatch):
+    monkeypatch.setattr(demo, "STARTS_PER_CONNECTION", 2)
+    for _ in range(2):
         assert visit().post("/api/v1/demo").status_code == 201
     refused = visit().post("/api/v1/demo")
     assert (refused.status_code, refused.json()["code"]) == (429, "TOO_MANY_ATTEMPTS")
     assert visit("5.6.7.8").post("/api/v1/demo").status_code == 201
-    monkeypatch.setattr(demo, "STARTS_PER_DAY", 4)
-    assert visit("9.9.9.9").post("/api/v1/demo").status_code == 429
+
+
+def test_a_new_visitor_gets_in_when_it_is_full(visit, monkeypatch):
+    monkeypatch.setattr(demo, "MAX_GUESTS", 2)
+    guests = [visit(f"1.1.1.{number}") for number in range(3)]
+    for guest in guests:
+        assert guest.post("/api/v1/demo").status_code == 201
+    signed_in = [guest.get("/api/v1/me").status_code for guest in guests]
+    assert signed_in == [401, 200, 200]  # The oldest one made room.
+    # Coming back is easy.
+    assert guests[0].post("/api/v1/demo").status_code == 201
 
 
 def test_old_guests_are_deleted(visit, owner_connection):

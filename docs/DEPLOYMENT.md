@@ -52,6 +52,6 @@ Then run the script of step 1 with `-OnlyPapers`. Only use papers whose license 
 ## How the demo is protected
 
 - **Every visitor gets an own guest account** with a copy of the papers. After a day it is deleted, as soon as somebody starts a new demo. The database lets nobody read the rows of others.
-- **Limits:** three demos per visitor and 60 in total each day, 12 AI calls per guest, and the free daily limit of Groq for all together. Without payment details nothing can cost money: if a free limit is used up, the demo stops for a while.
+- **Limits:** at most 100 guests at a time (the oldest one makes room for a new one, so nobody is refused), 30 demos per internet connection each day, 12 AI calls per guest, and the free daily limit of Groq for all together. Without payment details nothing can cost money: if a free limit is used up, the demo stops for a while.
 - **`PROXY_SECRET`:** the backend only answers requests that came through the website. So the visitor's address, which the limits need, cannot be faked. The database only stores a keyed hash of it.
 - Nobody can register, sign in with a password or add papers.

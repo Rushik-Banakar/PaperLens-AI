@@ -33,8 +33,11 @@ from app.papers.models import Block, BlockPicture, Paper, PaperFile
 
 GUEST_EMAIL = "guest-{}@demo.invalid"  # ".invalid" can never be a real address.
 LIFETIME = timedelta(days=1)
-STARTS_PER_VISITOR = 3  # A day.
-STARTS_PER_DAY = 60  # All visitors together. Protects the small free database.
+# A day, for one internet connection. A whole office can share one, so this only stops robots.
+STARTS_PER_CONNECTION = 30
+# The free database has 500 MB, and one guest needs about 2 MB. A new visitor always gets in:
+# when it is full, the oldest guest makes room.
+MAX_GUESTS = 100
 
 logger = logging.getLogger(__name__)
 
@@ -43,9 +46,11 @@ def start(visitor: str) -> tuple[ProfileResponse, SessionTokens]:
     """A new guest account with its own copy of the demo."""
     if not get_demo_settings().demo_mode:
         raise AppError(404, "NO_DEMO", "This server does not offer a demo.")
-    message = "Too many demos were started today. Please try again tomorrow."
-    count_attempt(_visitor_key(visitor), STARTS_PER_VISITOR, LIFETIME, message)
-    count_attempt("demo:all", STARTS_PER_DAY, LIFETIME, message)
+    message = (
+        "Too many demos were started from this internet connection today. "
+        "Please try again tomorrow, or with another connection."
+    )
+    count_attempt(_visitor_key(visitor), STARTS_PER_CONNECTION, LIFETIME, message)
     _delete_old_guests()
 
     guest = uuid4()
@@ -124,14 +129,17 @@ def _delete_old_guests() -> None:
         db.execute(
             delete(LoginAttempt).where(LoginAttempt.window_started_at < func.now() - LIFETIME)
         )
-        old = db.scalars(
-            select(User.id)
-            .where(
-                User.email.like(GUEST_EMAIL.format("%")),
-                User.created_at < func.now() - LIFETIME,
-            )
-            .limit(20)
+        guests = db.execute(
+            select(User.id, User.created_at < func.now() - LIFETIME)
+            .where(User.email.like(GUEST_EMAIL.format("%")))
+            .order_by(User.created_at.desc())
         ).all()
+    # The oldest ones, and never many at once, so that nobody waits long.
+    old = [
+        guest
+        for place, (guest, is_old) in enumerate(guests, start=1)
+        if is_old or place >= MAX_GUESTS
+    ][-20:]
     for guest in old:
         with owner_session(guest) as db:
             db.execute(delete(User).where(User.id == guest))
