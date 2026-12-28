@@ -40,6 +40,6 @@ find passages -> plan -> a detail is missing? search again -> write the code, li
               -> check -> mistakes? let the AI correct them, at most twice -> save
 ```
 
-The check (`backend/app/guides/checker.py`) reads the code but never runs it. It finds syntax errors, unknown names, forbidden functions and typical PyTorch mistakes, and removes links to passages that do not contain the numbers in that line. What it still finds at the end is shown on the page. Official code is only shown if its link is in the paper or on its arXiv page. The name of the repository is then sent to GitHub, to see if it exists.
+The check (`backend/app/guides/checker.py`) reads the code but never runs it. It finds syntax errors, unknown names, forbidden functions and typical PyTorch mistakes, and removes links to passages that do not contain the numbers in that line. What it still finds at the end is shown on the page. It cannot see wrong mathematics. In a test, the smaller backup model invented a formula, so only the main model may write here. When its free quota is used up, the page asks you to try again later. Official code is only shown if its link is in the paper or on its arXiv page. The name of the repository is then sent to GitHub, to see if it exists.
 
 Everything runs in Docker. Only the web page and the backend can be reached from your computer; the database stays private inside Docker.

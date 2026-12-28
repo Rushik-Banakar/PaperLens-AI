@@ -222,7 +222,7 @@ def test_it_stops_after_two_corrections_and_says_what_is_wrong(ada, with_roadmap
 
 
 def test_a_failed_correction_keeps_the_first_code(ada, with_roadmap, ai):
-    ai.replies = [PLAN, fenced(BAD)] + [httpx2.Response(500)] * 2
+    ai.replies = [PLAN, fenced(BAD), httpx2.Response(500)]
     content = write_guide(ada, with_roadmap)[-1]["guide"]["content"]
     assert "linaer" in content["code"]
     assert (content["corrections"], len(content["mistakes"])) == (0, 2)
@@ -241,7 +241,7 @@ def test_a_new_guide_replaces_the_old_one_only_when_it_is_complete(ada, with_roa
     assert write_guide(ada, with_roadmap)[-1]["guide"] == first  # Saved, so no AI.
     assert len(ai.requests) == 2
 
-    ai.replies = [httpx2.Response(500)] * 2
+    ai.replies = [httpx2.Response(500)]
     assert write_guide(ada, with_roadmap, replace=True)[-1]["type"] == "failed"
     assert get(ada, with_roadmap)["guides"] == [first]
     ai.replies = [PLAN, fenced(GOOD.replace("Heads", "Other"))]
@@ -253,6 +253,41 @@ def test_a_new_roadmap_deletes_old_guides(ada, with_roadmap, ai):
     write_guide(ada, with_roadmap)
     post(ada, with_roadmap, "roadmap", replace=True)
     assert get(ada, with_roadmap)["guides"] == []
+
+
+def quota(seconds):
+    return httpx2.Response(429, headers={"retry-after": str(seconds)})
+
+
+def test_the_second_model_never_writes_code(ada, paper_id, ai, monkeypatch):
+    """It invented formulas. So the user gets a message instead, and nothing is saved."""
+    for part in ("roadmap", "validation"):
+        ai.replies = [quota(1200)]
+        response = post(ada, paper_id, part)
+        assert (response.status_code, response.json()["code"]) == (429, "AI_QUOTA_USED")
+        monkeypatch.setattr(service.gateway, "_paused_until", {})
+    ai.replies = [ROADMAP]
+    post(ada, paper_id, "roadmap")
+
+    ai.replies = [PLAN, quota(1200)]
+    last = write_guide(ada, paper_id)[-1]
+    assert (last["type"], last["code"]) == ("failed", "AI_QUOTA_USED")
+    assert "in 20 minutes" in last["message"]
+    assert get(ada, paper_id)["guides"] == []
+    assert set(ai.models) == {service.gateway.MODELS[0].name}
+
+
+def test_a_short_pause_of_the_quota_is_waited_for(ada, with_roadmap, ai, monkeypatch):
+    pauses = []
+
+    def sleep(seconds):
+        pauses.append(round(seconds))
+        service.gateway._paused_until.clear()
+
+    monkeypatch.setattr(service.gateway.time, "sleep", sleep)
+    ai.replies = [quota(50), PLAN, quota(60), fenced(GOOD)]
+    assert write_guide(ada, with_roadmap)[-1]["type"] == "done"
+    assert pauses == [50, 60]
 
 
 def test_leaving_the_page_stops_the_agent(ada, with_roadmap, ai):

@@ -41,7 +41,7 @@ if TYPE_CHECKING:
 MAX_CHARACTERS = 10_000  # Of all passages in one request: about 2,500 tokens.
 MAX_STEPS = 12  # Together with the ones that the user adds.
 TIMEOUT = 30
-PATIENCE = 45
+PATIENCE = 65  # See flow.py.
 BUSY = "Another part is still being written."
 
 logger = logging.getLogger(__name__)
@@ -86,6 +86,7 @@ def write_roadmap(user_id: UUID, paper_id: UUID, replace: bool) -> CodePart:
             prompt.RoadmapAnswer,
             timeout=TIMEOUT,
             patience=PATIENCE,
+            best_only=True,
         )
         if not answer.steps:
             raise AppError(
@@ -111,6 +112,7 @@ def write_validation(user_id: UUID, paper_id: UUID, replace: bool) -> CodePart:
             timeout=TIMEOUT,
             max_tokens=1500,
             patience=PATIENCE,
+            best_only=True,
         )
         validation = prompt.check_validation(answer, passages)
         if not validation.experiments:

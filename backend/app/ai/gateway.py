@@ -48,7 +48,7 @@ class Model:
     can_see: bool = False
 
 
-# The second model is only used when the first one fails.
+# The second model is only used when the first one fails, and not for tasks with "best_only".
 MODELS = (
     Model("qwen/qwen3.8-27b", can_see=True),
     # Without "low", this model can use its whole answer budget on thinking (see POC-03).
@@ -87,10 +87,12 @@ def ask(
     max_tokens: int = 1000,
     picture: Picture | None = None,
     patience: float = 0,
+    best_only: bool = False,
 ) -> tuple[Answer, str]:
     """Ask for a JSON answer. Returns the checked answer and the name of the model.
 
     "patience" is how many seconds to wait for the better model if its free quota is used up.
+    "best_only" is for tasks where the second model makes too many mistakes: rather no answer.
     """
 
     def call(model: Model, usage: dict[str, int]) -> Answer:
@@ -115,7 +117,9 @@ def ask(
             text = body["choices"][0]["message"]["content"]
         return answer_type.model_validate_json(repair_backslashes(text))
 
-    return _try_models(user_id, task, call, patience=picture.patience if picture else patience)
+    if picture:
+        patience = picture.patience
+    return _try_models(user_id, task, call, patience=patience, best_only=best_only)
 
 
 def write(
@@ -126,12 +130,13 @@ def write(
     on_text: Callable[[str], bool],
     max_tokens: int = 1000,
     patience: float = 0,
+    best_only: bool = False,
 ) -> str:
     """Let a model write text, and pass on each piece at once. Returns the name of the model.
 
     "on_text" returns False to stop early. The second model can only help out before the
     first piece: after that, the user has already seen the beginning of an answer.
-    "patience" is the same as in "ask".
+    "patience" and "best_only" are the same as in "ask".
     """
     has_begun = False
 
@@ -163,9 +168,15 @@ def write(
         if not has_begun:
             raise _CallFailed("invalid_answer")
 
-    return _try_models(user_id, task, call, may_try_next=lambda: not has_begun, patience=patience)[
-        1
-    ]
+    _, model_name = _try_models(
+        user_id,
+        task,
+        call,
+        may_try_next=lambda: not has_begun,
+        patience=patience,
+        best_only=best_only,
+    )
+    return model_name
 
 
 def can_see(model_name: str) -> bool:
@@ -231,10 +242,12 @@ def _try_models(
     call: Callable[[Model, dict[str, int]], Result],
     may_try_next: Callable[[], bool] = lambda: True,
     patience: float = 0,
+    best_only: bool = False,
 ) -> tuple[Result, str]:
     check_allowed(user_id)
+    models = MODELS[:1] if best_only else MODELS
     is_patient = patience > 0
-    for model in MODELS:
+    for model in models:
         for _ in range(3):  # Again only after waiting, or if a patient caller got broken JSON.
             wait = _paused_until.get(model.name, 0) - time.monotonic()
             if wait > 0:
@@ -260,11 +273,11 @@ def _try_models(
                 _record(user_id, task, model.name, outcome, usage, time.monotonic() - started)
             logger.warning("AI call to %s failed: %s", model.name, outcome)
             if not may_try_next():
-                raise _unavailable()
+                raise _unavailable(models)
             may_repeat = is_patient and model.can_see and outcome in BROKEN_JSON
             if outcome != "quota" and not may_repeat:
                 break
-    raise _unavailable()
+    raise _unavailable(models)
 
 
 def _request(model: Model, instructions: str, content: str | list[dict]) -> dict:
@@ -357,9 +370,9 @@ def _seconds_to_wait(response: httpx2.Response) -> float:
     return seconds if 0 < seconds < 100_000 else DEFAULT_PAUSE
 
 
-def _unavailable() -> AppError:
+def _unavailable(models: tuple[Model, ...]) -> AppError:
     now = time.monotonic()
-    waits = [_paused_until.get(model.name, 0) - now for model in MODELS]
+    waits = [_paused_until.get(model.name, 0) - now for model in models]
     if min(waits) > 0:
         return AppError(
             429,

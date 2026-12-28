@@ -26,7 +26,10 @@ from app.search.service import Hit
 PASSAGES = 6
 MORE_PASSAGES = 3  # For missing details.
 MAX_CORRECTIONS = 2
-PATIENCE = 45  # Seconds to wait for the better model, for each request.
+# Only the better model may write guides: the second one invented formulas, and our check cannot
+# see that. The free quota of one minute is often used up, so it is worth waiting this many seconds.
+PATIENCE = 65
+PATIENCE_TO_FIX = 30  # Online, everything together must end within 5 minutes.
 TIMEOUT = 30
 PLAN_TOKENS = 1800
 CODE_TOKENS = 2200
@@ -86,6 +89,7 @@ def plan(state: State, runtime: Runtime[Context]) -> State:
         timeout=TIMEOUT,
         max_tokens=PLAN_TOKENS,
         patience=PATIENCE,
+        best_only=True,
     )
     if not answer.found or not answer.overview.text:
         raise AppError(
@@ -116,7 +120,7 @@ def write(state: State, runtime: Runtime[Context]) -> State:
     content = prompt.code_content(
         context.paper.title, context.step, state["plan"], state["passages"]
     )
-    code, model = _write_code(runtime, prompt.CODE, content)
+    code, model = _write_code(runtime, prompt.CODE, content, PATIENCE)
     return {"code": code, "model": model}
 
 
@@ -136,7 +140,7 @@ def fix(state: State, runtime: Runtime[Context]) -> State:
     content = prompt.fix_content(state["code"], state["problems"])
     corrections = state["corrections"] + 1
     try:
-        code, model = _write_code(runtime, prompt.FIX, content)
+        code, model = _write_code(runtime, prompt.FIX, content, PATIENCE_TO_FIX)
     except AppError:  # The first code with its known mistakes is better than nothing.
         return {"gave_up": True}
     # A correction can also make it worse.
@@ -150,7 +154,9 @@ def _report(runtime: Runtime[Context], stage: str) -> None:
     runtime.stream_writer({"type": "stage", "stage": stage})
 
 
-def _write_code(runtime: Runtime[Context], instructions: str, content: str) -> tuple[str, str]:
+def _write_code(
+    runtime: Runtime[Context], instructions: str, content: str, patience: float
+) -> tuple[str, str]:
     context, reader = runtime.context, prompt.CodeReader()
 
     def on_text(piece: str) -> bool:
@@ -165,7 +171,8 @@ def _write_code(runtime: Runtime[Context], instructions: str, content: str) -> t
         content,
         on_text,
         max_tokens=CODE_TOKENS,
-        patience=PATIENCE,
+        patience=patience,
+        best_only=True,
     )
     context.go_on()
     return reader.code, model
