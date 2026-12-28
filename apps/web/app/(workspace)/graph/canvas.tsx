@@ -24,8 +24,8 @@ type ConceptNode = Node<
 
 const NODE_TYPES = { concept: ConceptBox };
 const FIT = { padding: "5%", maxZoom: 1 } as const;
-const LINE = "#94a3b8";
-const STRONG_LINE = "#475569";
+const LINE = "var(--color-line-strong)";
+const STRONG_LINE = "var(--color-accent)";
 
 type CanvasProps = {
   graph: ConceptGraph;
@@ -104,7 +104,7 @@ export function Canvas({ graph, selected, onSelect }: CanvasProps) {
       zoomOnScroll={false}
       preventScrolling={false}
     >
-      <Background gap={20} color="#cbd5e1" />
+      <Background gap={20} color="var(--color-line-strong)" />
       <Controls position="top-right" showInteractive={false} fitViewOptions={FIT} />
     </ReactFlow>
   );

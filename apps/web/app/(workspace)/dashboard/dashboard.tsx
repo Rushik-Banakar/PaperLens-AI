@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AddPaperButton } from "@/components/add-paper";
 import { PaperList } from "@/components/paper-list";
 import { useSession } from "@/components/session";
-import { ErrorNote } from "@/components/ui";
+import { buttonClass, ErrorNote } from "@/components/ui";
 import { listPapers, type Paper, type PaperList as Papers } from "@/lib/api";
 import { isBusy, paperLink } from "@/lib/papers";
 import { usePolled } from "@/lib/use-polled";
@@ -27,6 +27,7 @@ export function Dashboard() {
   const { profile } = useSession();
   const { value, problem, reload } = usePolled(loadPapers, hasBusyPaper);
   const papers = value?.added;
+  const [last, ...others] = value?.read.items ?? [];
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-8">
       <header className="flex flex-wrap items-center justify-between gap-4">
@@ -38,16 +39,19 @@ export function Dashboard() {
       </header>
       <ErrorNote>{problem}</ErrorNote>
 
-      {value && value.read.items.length > 0 && (
+      {last && (
         <section aria-labelledby="reading-heading" className="flex flex-col gap-4">
           <h2 id="reading-heading" className="text-title">
             Continue Reading
           </h2>
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {value.read.items.map((paper) => (
-              <ReadingCard key={paper.id} paper={paper} />
-            ))}
-          </ul>
+          <LastPaper paper={last} />
+          {others.length > 0 && (
+            <ul className="grid gap-4 sm:grid-cols-2">
+              {others.map((paper) => (
+                <ReadingCard key={paper.id} paper={paper} />
+              ))}
+            </ul>
+          )}
         </section>
       )}
 
@@ -68,7 +72,7 @@ export function Dashboard() {
           <PaperList papers={papers.items} onDeleted={reload} />
         )}
         {papers && papers.items.length === 0 && (
-          <div className="flex flex-col items-center gap-2 rounded-lg border border-line bg-surface px-6 py-16 text-center">
+          <div className="flex flex-col items-center gap-2 rounded-xl border border-line bg-surface px-6 py-16 text-center">
             <BookOpenText aria-hidden="true" className="size-6 text-accent" strokeWidth={1.75} />
             <p className="text-title">No papers yet</p>
             <p className="max-w-sm text-secondary">
@@ -81,9 +85,25 @@ export function Dashboard() {
   );
 }
 
+function LastPaper({ paper }: { paper: Paper }) {
+  return (
+    <div className="flex flex-wrap items-center gap-5 rounded-xl bg-highlight px-6 py-5">
+      <div className="min-w-60 flex-1">
+        <h3 className="line-clamp-2 break-words text-title">{paper.title}</h3>
+        <div aria-hidden="true" className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface">
+          <div className="h-full bg-accent" style={{ width: `${paper.read_percent}%` }} />
+        </div>
+      </div>
+      <Link href={paperLink(paper)} className={buttonClass("primary")}>
+        Continue at {paper.read_percent}%
+      </Link>
+    </div>
+  );
+}
+
 function ReadingCard({ paper }: { paper: Paper }) {
   return (
-    <li className="rounded-lg border border-line bg-surface hover:border-line-strong">
+    <li className="rounded-xl border border-line bg-surface hover:border-line-strong">
       <Link href={paperLink(paper)} className="flex h-full flex-col justify-between gap-4 p-4">
         <span className="line-clamp-2 break-words text-sm font-medium">{paper.title}</span>
         <span className="flex items-center gap-3">

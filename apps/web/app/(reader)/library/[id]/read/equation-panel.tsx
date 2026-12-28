@@ -128,7 +128,7 @@ export function EquationPanel(props: EquationPanelProps) {
         type="button"
         aria-label="Close equation explorer"
         onClick={onClose}
-        className="fixed inset-0 z-20 bg-ink/40 xl:hidden"
+        className="fixed inset-0 z-20 bg-shade/50 xl:hidden"
       />
       <aside
         aria-label="Equation Explorer"
@@ -523,7 +523,7 @@ function Original({ paperId, block }: { paperId: string; block: ArticleBlock }) 
       position={position}
       alt={text}
       size={picture}
-      className="mx-auto max-w-full mix-blend-multiply"
+      className="mx-auto max-w-full formula-picture"
     />
   );
 }

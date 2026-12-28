@@ -13,7 +13,7 @@ export function ComparisonTable({ papers }: { papers: ComparedPaper[] }) {
         role="region"
         aria-label="Comparison table"
         tabIndex={0}
-        className="overflow-x-auto rounded-lg border border-line bg-surface"
+        className="overflow-x-auto rounded-xl border border-line bg-surface"
       >
         <table
           className="w-full table-fixed border-collapse text-left align-top"

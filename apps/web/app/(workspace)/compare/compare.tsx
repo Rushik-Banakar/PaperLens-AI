@@ -64,7 +64,7 @@ function Picker({ papers, chosen }: { papers: Paper[]; chosen: string }) {
 
   if (papers.length < MIN_PAPERS) {
     return (
-      <div className="rounded-lg border border-line bg-surface px-6 py-12 text-center">
+      <div className="rounded-xl border border-line bg-surface px-6 py-12 text-center">
         <p className="text-title">You need at least two papers that are ready to read</p>
         <p className="mt-2 text-secondary">Add papers to your library, or find new ones.</p>
         <div className="mt-4 flex flex-wrap justify-center gap-3">
@@ -94,7 +94,7 @@ function Picker({ papers, chosen }: { papers: Paper[]; chosen: string }) {
   return (
     <section
       aria-labelledby="picker-heading"
-      className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-4"
+      className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-4"
     >
       <h2 id="picker-heading" className="text-small text-secondary">
         Selected papers ({ids.length} of {MAX_PAPERS}, at least {MIN_PAPERS})
@@ -174,7 +174,7 @@ function SavedComparisons({ comparisons, onDeleted }: SavedComparisonsProps) {
   }
 
   return (
-    <section aria-labelledby="saved-heading" className="rounded-lg border border-line bg-surface">
+    <section aria-labelledby="saved-heading" className="rounded-xl border border-line bg-surface">
       <h2 id="saved-heading" className="p-4 text-title">
         Saved comparisons
       </h2>

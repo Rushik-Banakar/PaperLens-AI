@@ -30,7 +30,7 @@ type PaperListProps = { papers: Paper[]; onDeleted: () => void };
 
 export function PaperList({ papers, onDeleted }: PaperListProps) {
   return (
-    <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+    <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
       {papers.map((paper) => (
         <li key={paper.id} className="flex flex-wrap items-center gap-x-6 gap-y-3 p-4 sm:flex-nowrap">
           <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">

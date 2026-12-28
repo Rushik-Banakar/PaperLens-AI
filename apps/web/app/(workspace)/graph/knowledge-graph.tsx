@@ -48,7 +48,7 @@ export function KnowledgeGraph({ startWith }: { startWith: string | null }) {
           <Toolbar graph={graph} filters={filters} onFilter={setFilters} onFind={showAround} />
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
             <section aria-label="Graph" className="flex min-w-0 flex-col gap-2">
-              <div className="h-[60vh] min-h-96 overflow-hidden rounded-lg border border-line bg-surface lg:h-[calc(100vh-300px)]">
+              <div className="h-[60vh] min-h-96 overflow-hidden rounded-xl border border-line bg-surface lg:h-[calc(100vh-300px)]">
                 {graph.concepts.length > 0 ? (
                   <Canvas graph={graph} selected={selected} onSelect={select} />
                 ) : (
@@ -60,7 +60,7 @@ export function KnowledgeGraph({ startWith }: { startWith: string | null }) {
             <aside
               ref={panel}
               aria-label="Selected concept"
-              className="min-h-[80vh] rounded-lg border border-line bg-surface lg:h-[calc(100vh-300px)] lg:min-h-0 lg:overflow-y-auto"
+              className="min-h-[80vh] rounded-xl border border-line bg-surface lg:h-[calc(100vh-300px)] lg:min-h-0 lg:overflow-y-auto"
             >
               {selected ? (
                 <ConceptPanel
@@ -84,7 +84,7 @@ export function KnowledgeGraph({ startWith }: { startWith: string | null }) {
 
 function NoPapers() {
   return (
-    <div className="rounded-lg border border-line bg-surface px-6 py-12 text-center">
+    <div className="rounded-xl border border-line bg-surface px-6 py-12 text-center">
       <p className="text-title">The graph is made from your papers</p>
       <p className="mt-2 text-secondary">Add a paper first. Its concepts then appear here.</p>
       <Link href="/library" className={buttonClass("secondary", "mt-4")}>
@@ -220,7 +220,7 @@ function Legend({ shown, total }: { shown: number; total: number }) {
 
 function Line({ dash }: { dash?: string }) {
   return (
-    <svg aria-hidden="true" width="28" height="4" className="text-accent">
+    <svg aria-hidden="true" width="28" height="4" className="text-line-strong">
       <line x1="0" y1="2" x2="28" y2="2" stroke="currentColor" strokeWidth="1.5" strokeDasharray={dash} />
     </svg>
   );

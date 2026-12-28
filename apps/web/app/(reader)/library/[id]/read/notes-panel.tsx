@@ -41,7 +41,7 @@ export function NotesPanel(props: NotesPanelProps) {
         type="button"
         aria-label="Close notes"
         onClick={onClose}
-        className="fixed inset-0 z-20 bg-ink/40 xl:hidden"
+        className="fixed inset-0 z-20 bg-shade/50 xl:hidden"
       />
       <aside
         aria-label="Notes"
@@ -61,7 +61,7 @@ export function NotesPanel(props: NotesPanelProps) {
         </header>
         <div className="flex-1 overflow-y-auto bg-background p-4">
           {writing && (
-            <div className="mb-4 rounded-lg border border-line bg-surface p-3">
+            <div className="mb-4 rounded-xl border border-line bg-surface p-3">
               <NewNoteForm
                 paperId={paperId}
                 onCancel={() => setWriting(false)}

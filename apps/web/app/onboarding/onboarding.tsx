@@ -96,7 +96,7 @@ export function Onboarding() {
           ))}
         </ol>
 
-        <section className="flex flex-col gap-6 rounded-lg border border-line bg-surface p-6 sm:p-8">
+        <section className="flex flex-col gap-6 rounded-xl border border-line bg-surface p-6 sm:p-8">
           <header className="flex flex-col gap-1">
             <p className="text-label text-secondary">{current.label}</p>
             <h1 ref={heading} tabIndex={-1} className="text-headline outline-none">
@@ -180,7 +180,7 @@ function ProficiencyCard({ value, label, checked, onSelect, children }: Proficie
       />
       <span className="flex flex-col gap-1">
         <span className="text-title">{label}</span>
-        <span className="text-small text-accent">{children}</span>
+        <span className="text-small text-secondary">{children}</span>
       </span>
     </label>
   );

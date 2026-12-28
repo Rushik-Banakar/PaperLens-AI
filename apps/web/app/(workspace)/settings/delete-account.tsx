@@ -49,7 +49,7 @@ export function DeleteAccount() {
         ref={dialog}
         aria-labelledby="delete-heading"
         onClose={clear} // Closed with the Escape key.
-        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-lg border border-line bg-surface p-6 text-ink backdrop:bg-ink/40"
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-line bg-surface p-6 text-ink backdrop:bg-shade/50"
       >
         <form ref={form} method="post" onSubmit={submit} className="flex flex-col gap-4">
           <h2 id="delete-heading" className="text-title">

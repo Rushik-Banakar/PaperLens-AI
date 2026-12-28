@@ -51,7 +51,7 @@ export function LibraryView() {
         <AddPaperButton />
       </header>
 
-      <div className="flex flex-wrap gap-3 rounded-lg border border-line bg-surface p-3">
+      <div className="flex flex-wrap gap-3 rounded-xl border border-line bg-surface p-3">
         <input
           type="search"
           aria-label="Search title, author or arXiv ID"
@@ -85,7 +85,7 @@ export function LibraryView() {
         <PaperList papers={papers.items} onDeleted={afterDelete} />
       )}
       {papers && papers.items.length === 0 && (
-        <div className="rounded-lg border border-line bg-surface px-6 py-16 text-center">
+        <div className="rounded-xl border border-line bg-surface px-6 py-16 text-center">
           <p className="text-title">{filtered ? "No matching papers" : "No papers yet"}</p>
           <p className="mt-2 text-secondary">
             {filtered

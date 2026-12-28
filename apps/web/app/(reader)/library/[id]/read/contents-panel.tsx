@@ -22,7 +22,7 @@ export function ContentsPanel({ paper, blocks, position, onGoTo, onClose }: Cont
         type="button"
         aria-label="Close contents"
         onClick={onClose}
-        className="fixed inset-0 z-20 bg-ink/40 lg:hidden"
+        className="fixed inset-0 z-20 bg-shade/50 lg:hidden"
       />
       <aside
         aria-label="Contents"

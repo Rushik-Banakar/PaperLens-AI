@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PdfLink } from "@/components/pdf-link";
 import { useSession } from "@/components/session";
+import { ThemeButton } from "@/components/theme-button";
 import { buttonClass, ErrorNote, PageLoading } from "@/components/ui";
 import {
   type Article,
@@ -250,19 +251,22 @@ function Reader({ article, savedNotes, concepts }: ReaderProps) {
           </button>
           <button
             type="button"
+            aria-label="Focus mode"
+            title="Focus mode"
             aria-pressed={!panelsOpen}
             onClick={() => {
               setContentsOpen(!panelsOpen);
               setSide(panelsOpen ? null : lastSide);
             }}
-            className={buttonClass("secondary", "max-lg:hidden")}
+            className={buttonClass("secondary", "whitespace-nowrap max-2xl:!px-2.5 max-lg:hidden")}
           >
             <Maximize2 aria-hidden="true" className="size-4" strokeWidth={1.75} />
-            Focus mode
+            <span className="max-2xl:hidden">Focus mode</span>
           </button>
           <span className="ml-auto" />
-          <PdfLink paperId={paper.id} className={buttonClass("secondary")}>
-            <span className="hidden sm:inline">View Original </span>PDF
+          <ThemeButton />
+          <PdfLink paperId={paper.id} className={buttonClass("secondary", "whitespace-nowrap !gap-1")}>
+            <span className="max-2xl:hidden">View Original</span> PDF
           </PdfLink>
           <button
             type="button"

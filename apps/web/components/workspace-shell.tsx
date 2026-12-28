@@ -1,35 +1,16 @@
 "use client";
 
-import {
-  Columns3,
-  Compass,
-  LayoutDashboard,
-  Library,
-  type LucideIcon,
-  Network,
-  NotebookPen,
-  PanelLeft,
-  Settings,
-} from "lucide-react";
+import { CircleHelp, PanelLeft } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
-import { DEMO } from "@/lib/demo";
+import { DEMO, isGuest } from "@/lib/demo";
 import { DemoNote } from "./demo";
+import { PAGES } from "./pages";
 import { useSession } from "./session";
 import { SignOutButton } from "./sign-out-button";
-import { Logo, PageLoading } from "./ui";
-
-// Only pages that exist. Each later feature adds its own entry.
-const PAGES: { href: string; label: string; icon: LucideIcon }[] = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/library", label: "Research Library", icon: Library },
-  { href: "/discover", label: "Discover Papers", icon: Compass },
-  { href: "/compare", label: "Compare Papers", icon: Columns3 },
-  { href: "/graph", label: "Knowledge Graph", icon: Network },
-  { href: "/notes", label: "My Notes", icon: NotebookPen },
-  { href: "/settings", label: "Settings", icon: Settings },
-];
+import { ThemeButton } from "./theme-button";
+import { buttonClass, Logo, PageLoading } from "./ui";
 
 /** The sidebar and top bar around every signed-in page. */
 export function WorkspaceShell({ children }: { children: ReactNode }) {
@@ -50,10 +31,10 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
       key={href}
       href={href}
       aria-current={href === currentPage?.href ? "page" : undefined}
-      className={`flex items-center gap-3 rounded-md border px-2 py-2 text-xs font-medium transition-colors md:px-3 md:text-sm ${
+      className={`flex items-center gap-3 rounded-lg px-2 py-2 text-xs font-medium transition-colors md:px-3 md:text-sm ${
         href === currentPage?.href
-          ? "border-line bg-background text-ink"
-          : "border-transparent text-secondary hover:bg-background hover:text-ink"
+          ? "bg-highlight text-ink"
+          : "text-secondary hover:bg-background hover:text-ink"
       }`}
     >
       <Icon aria-hidden="true" className="hidden size-4 shrink-0 md:block" strokeWidth={1.75} />
@@ -77,13 +58,15 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-3 border-t border-line p-4">
             <span
               aria-hidden="true"
-              className="flex size-8 shrink-0 items-center justify-center rounded-full border border-line bg-background text-label"
+              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-highlight text-label"
             >
               {initials(profile.display_name)}
             </span>
             <span className="min-w-0">
               <span className="block truncate text-label">{profile.display_name}</span>
-              <span className="block truncate text-small text-secondary">{DEMO ? "Deleted after a day" : profile.email}</span>
+              <span className="block truncate text-small text-secondary">
+                {isGuest(profile) ? "Deleted after a day" : profile.email}
+              </span>
             </span>
           </div>
         </aside>
@@ -105,10 +88,17 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
               </button>
               <span className="truncate text-small">
                 <span className="text-secondary">Workspace / </span>
-                {currentPage?.label}
+                {currentPage?.label ?? "Guide"}
               </span>
             </div>
-            <SignOutButton />
+            <div className="flex shrink-0 items-center gap-2">
+              <Link href="/guide" className={buttonClass("quiet", "max-sm:!px-2")}>
+                <CircleHelp aria-hidden="true" className="size-4" strokeWidth={1.75} />
+                <span className="max-sm:sr-only">Guide</span>
+              </Link>
+              <ThemeButton />
+              <SignOutButton />
+            </div>
           </div>
           {/* Small screens have no sidebar, so the links go here. */}
           <nav
@@ -118,7 +108,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             {links}
           </nav>
         </header>
-        {DEMO && <DemoNote />}
+        {DEMO && <DemoNote isGuest={isGuest(profile)} />}
         <main className="flex-1 p-4 sm:p-6 md:p-8">{children}</main>
       </div>
     </div>

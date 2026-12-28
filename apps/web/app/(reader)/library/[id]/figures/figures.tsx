@@ -3,6 +3,7 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { ThemeButton } from "@/components/theme-button";
 import { buttonClass, ErrorNote, PageLoading } from "@/components/ui";
 import { type Figure, getFigures, type PaperFigures } from "@/lib/api";
 import { figureHash, figureName, findLinked } from "@/lib/figures";
@@ -100,6 +101,7 @@ function Explorer({ paperId, paper }: { paperId: string; paper: PaperFigures }) 
             );
           })}
         </div>
+        <ThemeButton />
       </header>
 
       {selected ? (
@@ -122,7 +124,7 @@ function Explorer({ paperId, paper }: { paperId: string; paper: PaperFigures }) 
                         onClick={() => select(figure)}
                         className={`rounded-md border px-3 py-1 text-label ${
                           figure === selected
-                            ? "border-accent bg-accent text-white"
+                            ? "border-accent bg-accent text-on-accent"
                             : "border-line bg-surface text-secondary hover:text-ink"
                         }`}
                       >

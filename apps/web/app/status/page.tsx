@@ -24,7 +24,7 @@ export default async function StatusPage() {
 
       <section
         aria-labelledby="status-heading"
-        className="mt-8 rounded-lg border border-line bg-surface p-6"
+        className="mt-8 rounded-xl border border-line bg-surface p-6"
       >
         <h2 id="status-heading" className="font-semibold">
           System status

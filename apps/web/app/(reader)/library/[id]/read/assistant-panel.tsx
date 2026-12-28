@@ -97,7 +97,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
         type="button"
         aria-label="Close assistant"
         onClick={onClose}
-        className="fixed inset-0 z-20 bg-ink/40 xl:hidden"
+        className="fixed inset-0 z-20 bg-shade/50 xl:hidden"
       />
       <aside
         aria-label="Research Assistant"
@@ -323,7 +323,7 @@ function TurnView({ turn, stage, onGoTo, onSave, onAgain }: TurnViewProps) {
         )}
         <p className="mt-1 whitespace-pre-wrap break-words">{turn.question}</p>
       </div>
-      <div className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-3">
+      <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-3">
         <p className="flex justify-between gap-2 text-label">
           PaperLens Assistant
           <span className="text-secondary">{turn.mode === "paper" ? "Paper Only" : "Paper + Sources"}</span>

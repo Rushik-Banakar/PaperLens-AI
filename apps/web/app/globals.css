@@ -1,21 +1,26 @@
 @import "tailwindcss";
 
-/* Design tokens from docs/STITCH_DESIGN_MAPPING.md */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Sizes from docs/STITCH_DESIGN_MAPPING.md, colors from ADR-040. */
 @theme {
-  --color-background: #f8f9fb;
+  --color-background: #faf9fd;
   --color-surface: #ffffff;
-  --color-ink: #1f2937;
-  --color-secondary: #64748b;
-  --color-accent: #475569;
-  --color-accent-hover: #3a485b;
-  --color-line: #e2e8f0;
-  --color-line-strong: #c4c6cd;
-  --color-highlight: #e8eef5;
-  --color-success: #367a5d;
-  --color-success-soft: #ebf5f0;
-  --color-error: #b45353;
-  --color-error-soft: #ffedeb;
-  --color-error-ink: #5f1318;
+  --color-ink: #1f1a2e;
+  --color-secondary: #655f78;
+  --color-accent: #6d3fd1;
+  --color-accent-hover: #5a2fb6;
+  --color-on-accent: #ffffff;
+  --color-line: #e7e2f2;
+  --color-line-strong: #cfc6e4;
+  --color-highlight: #ede6fc;
+  --color-shade: #1f1a2e;
+  --color-success: #2f7a59;
+  --color-success-soft: #e8f5ef;
+  --color-error: #b43f4f;
+  --color-error-soft: #fdecee;
+  --color-error-ink: #6d1424;
+  --color-on-error: #ffffff;
 
   --text-display: 36px;
   --text-display--line-height: 44px;
@@ -44,6 +49,52 @@
   --font-sans: var(--font-inter);
   --font-serif: var(--font-source-serif);
   --font-mono: var(--font-source-code);
+}
+
+/* The same names with other values, so no component has to know about dark mode. */
+:root {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-background: #13111b;
+  --color-surface: #1b1826;
+  --color-ink: #ece9f5;
+  --color-secondary: #a8a1bd;
+  --color-accent: #b79bf5;
+  --color-accent-hover: #c9b4fa;
+  --color-on-accent: #1d1433;
+  --color-line: #2f2a40;
+  --color-line-strong: #4d4466;
+  --color-highlight: #35295a;
+  --color-shade: #000000;
+  --color-success: #7cc9a4;
+  --color-success-soft: #1c3229;
+  --color-error: #f0919d;
+  --color-error-soft: #3d1f28;
+  --color-error-ink: #ffc9d0;
+  --color-on-error: #3a0c15;
+}
+
+/* Pictures of formulas are black on white. This gives them the colors of the page. */
+.formula-picture {
+  mix-blend-mode: multiply;
+}
+
+:root[data-theme="dark"] .formula-picture {
+  filter: invert(1);
+  mix-blend-mode: screen;
+}
+
+/* The buttons of the knowledge graph. */
+.react-flow {
+  --xy-controls-button-background-color: var(--color-surface);
+  --xy-controls-button-background-color-hover: var(--color-background);
+  --xy-controls-button-color: var(--color-ink);
+  --xy-controls-button-color-hover: var(--color-ink);
+  --xy-controls-button-border-color: var(--color-line);
+  --xy-attribution-background-color: transparent;
 }
 
 @layer base {

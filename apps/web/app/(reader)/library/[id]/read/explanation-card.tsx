@@ -10,6 +10,7 @@ import {
   ApiError,
   type Explanation,
   explain,
+  explainRole,
   hideTerm,
   reportExplanation,
 } from "@/lib/api";
@@ -51,6 +52,7 @@ export function ExplanationCard(props: ExplanationCardProps) {
   const [steps, setSteps] = useState<Step[]>([subject]);
   const [problem, setProblem] = useState<{ code: string; message: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [askedRoles, setAskedRoles] = useState<string[]>([]);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -194,7 +196,7 @@ export function ExplanationCard(props: ExplanationCardProps) {
         {isLoading && (
           <p role="status" className="flex items-center gap-2 text-secondary">
             <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-            Writing an explanation from this paper...
+            Looking up the meaning...
           </p>
         )}
         {problem && (
@@ -222,6 +224,14 @@ export function ExplanationCard(props: ExplanationCardProps) {
           <Content
             explanation={explanation}
             steps={steps}
+            roleState={busy ? "busy" : askedRoles.includes(explanation.id) ? "asked" : "open"}
+            onAskRole={() =>
+              run(async () => {
+                setProblem(null);
+                onExplained(await explainRole(explanation.id), step.term);
+                setAskedRoles([...askedRoles, explanation.id]);
+              })
+            }
             onGoTo={props.onGoTo}
             onOpen={(term) => {
               setProblem(null);
@@ -287,20 +297,33 @@ export function ExplanationCard(props: ExplanationCardProps) {
 type ContentProps = {
   explanation: Explanation;
   steps: Step[];
+  roleState: "open" | "busy" | "asked";
+  onAskRole: () => void;
   onGoTo: (position: number) => void;
   onOpen: (term: string) => void;
 };
 
-function Content({ explanation, steps, onGoTo, onOpen }: ContentProps) {
+function Content({ explanation, steps, roleState, onAskRole, onGoTo, onOpen }: ContentProps) {
   const { definition, role, example, prerequisites, evidence } = explanation;
   return (
     <>
       <p className="break-words">{definition}</p>
       <div className="rounded-md border border-line bg-background p-3">
         <h3 className="text-label text-secondary">In this paper</h3>
-        <p className="mt-1 break-words">
-          {role || "The paper does not say enough about this to explain its role."}
-        </p>
+        {role || roleState === "asked" ? (
+          <p className="mt-1 break-words">
+            {role || "The paper does not say enough about this to explain its role."}
+          </p>
+        ) : (
+          <Button
+            look="secondary"
+            busy={roleState === "busy"}
+            onClick={onAskRole}
+            className="mt-2 !px-3 !py-1.5 !text-label"
+          >
+            What does it do in this paper?
+          </Button>
+        )}
         {evidence.length > 0 && (
           <p className="mt-2 flex flex-wrap items-center gap-1.5 text-label text-secondary">
             Sources:

@@ -6,6 +6,7 @@ import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from
 import { type Problem, Progress } from "@/components/explorer";
 import { Modal } from "@/components/modal";
 import { useSession } from "@/components/session";
+import { ThemeButton } from "@/components/theme-button";
 import { Button, buttonClass, ErrorNote, INPUT, PageLoading } from "@/components/ui";
 import {
   addCodeStep,
@@ -261,6 +262,7 @@ function Frame({ paperId, title, children }: { paperId: string; title: string; c
           Research-to-Code
           <span className="ml-3 text-small font-normal text-secondary">{title}</span>
         </h1>
+        <ThemeButton />
       </header>
       {children}
     </div>

@@ -64,7 +64,7 @@ export function NotesView() {
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <section
           aria-label="List of notes"
-          className={`rounded-lg border border-line bg-surface ${open ? "hidden lg:block" : ""}`}
+          className={`rounded-xl border border-line bg-surface ${open ? "hidden lg:block" : ""}`}
         >
           <div className="flex flex-col gap-3 border-b border-line p-4">
             <input
@@ -145,7 +145,7 @@ export function NotesView() {
 
         <section
           aria-label="Open note"
-          className={`rounded-lg border border-line bg-surface p-6 ${open ? "" : "hidden lg:block"}`}
+          className={`rounded-xl border border-line bg-surface p-6 ${open ? "" : "hidden lg:block"}`}
         >
           {open && (
             <button

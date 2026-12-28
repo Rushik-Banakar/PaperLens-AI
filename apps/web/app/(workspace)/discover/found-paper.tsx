@@ -43,7 +43,7 @@ export function FoundPaperCard({ paper, onAdded, onRelated }: FoundPaperCardProp
 
   const facts = [year, venue, arxiv_id && `arXiv:${arxiv_id}`, is_open && "Free to read"];
   return (
-    <li className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-5">
+    <li className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-small text-secondary">
         <span className="min-w-0 break-words">
           <span className="mr-2 rounded border border-line bg-background px-2 py-0.5 text-label">

@@ -173,7 +173,7 @@ function SummaryPageBody({ paper, summary }: { paper: Paper; summary: Summary })
               </Status>
             )}
             {!isComplete && !writing && (
-              <div className="flex flex-col items-start gap-4 rounded-lg border border-line bg-surface p-6">
+              <div className="flex flex-col items-start gap-4 rounded-xl border border-line bg-surface p-6">
                 <p>
                   {items.length > 0
                     ? "This summary is not complete yet."

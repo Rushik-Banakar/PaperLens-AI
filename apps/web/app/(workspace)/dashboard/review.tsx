@@ -23,7 +23,7 @@ export function Review() {
         {concepts.map((concept) => (
           <li
             key={concept.key}
-            className="rounded-lg border border-line bg-surface hover:border-line-strong"
+            className="rounded-xl border border-line bg-surface hover:border-line-strong"
           >
             <Link
               href={conceptLink(concept.key)}

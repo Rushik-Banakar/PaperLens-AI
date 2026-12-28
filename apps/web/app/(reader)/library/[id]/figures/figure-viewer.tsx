@@ -25,7 +25,7 @@ export function FigureViewer({ paperId, figure, isExpanded, onExpand }: FigureVi
   const larger = ZOOMS.find((step) => step > (zoom ?? 1));
 
   return (
-    <figure className="flex min-h-0 flex-1 flex-col rounded-lg border border-line bg-surface">
+    <figure className="flex min-h-0 flex-1 flex-col rounded-xl border border-line bg-surface">
       <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
         <span className="rounded border border-line bg-background px-2 py-1 text-label text-secondary">
           From the paper

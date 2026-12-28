@@ -4,10 +4,11 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { ConsentSwitch } from "@/components/consent-switch";
 import { useSession } from "@/components/session";
 import { SignOutButton } from "@/components/sign-out-button";
+import { ThemeButton } from "@/components/theme-button";
 import { TopicPicker } from "@/components/topic-picker";
 import { Button, ErrorNote, Field, INPUT } from "@/components/ui";
 import { ApiError, getProfile, type Proficiency, type Profile, updateProfile } from "@/lib/api";
-import { DEMO } from "@/lib/demo";
+import { isGuest } from "@/lib/demo";
 import { PROFICIENCY_OPTIONS } from "@/lib/profile-options";
 import { DeleteAccount } from "./delete-account";
 import { MemorySettings } from "./memory";
@@ -99,7 +100,7 @@ export function Settings() {
               maxLength={80}
               required
             />
-            {!DEMO && <Field id="email" label="Email address" value={profile.email} readOnly />}
+            {!isGuest(profile) && <Field id="email" label="Email address" value={profile.email} readOnly />}
           </div>
           <div className="flex flex-col gap-1">
             <label htmlFor="proficiency" className="text-label">
@@ -139,11 +140,17 @@ export function Settings() {
         <MemorySettings />
       </Section>
 
+      <Section title="Appearance" text="This is saved on this device.">
+        <Row title="Light or dark" text="Until you choose, it follows your computer.">
+          <ThemeButton />
+        </Row>
+      </Section>
+
       <Section title="Account" text="Manage your session and your account.">
         <Row title="Session" text="Sign out of PaperLens AI on this device.">
           <SignOutButton />
         </Row>
-        {!DEMO && (
+        {!isGuest(profile) && (
           <Row
             title="Delete account"
             text="Permanently remove your account and everything in it. This cannot be undone."
@@ -160,7 +167,7 @@ type SectionProps = { title: string; text: string; children: ReactNode };
 
 function Section({ title, text, children }: SectionProps) {
   return (
-    <section className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-6">
+    <section className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-6">
       <header className="flex flex-col gap-1 border-b border-line pb-3">
         <h2 className="text-title">{title}</h2>
         <p className="text-small text-secondary">{text}</p>

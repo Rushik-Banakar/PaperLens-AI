@@ -4,6 +4,7 @@ import { AuthCard } from "@/components/auth-card";
 import { PasswordField } from "@/components/password-field";
 import { Field } from "@/components/ui";
 import { ApiError, register } from "@/lib/api";
+import { DEMO } from "@/lib/demo";
 
 function createAccount(form: FormData) {
   const password = String(form.get("password"));
@@ -64,6 +65,13 @@ export function SignUpForm() {
         maxLength={128}
         required
       />
+      {DEMO && (
+        <p className="text-small text-secondary">
+          We save your name, email address and what you do here, and only a protected form of your
+          password. There is no way to reset a forgotten password yet. You can delete your account at
+          any time in Settings.
+        </p>
+      )}
     </AuthCard>
   );
 }

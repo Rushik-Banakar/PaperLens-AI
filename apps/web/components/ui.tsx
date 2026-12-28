@@ -7,10 +7,10 @@ const BUTTON =
   "inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60";
 
 const BUTTON_STYLES = {
-  primary: "bg-accent text-white hover:bg-accent-hover",
+  primary: "bg-accent text-on-accent hover:bg-accent-hover",
   secondary: "border border-line bg-surface text-ink hover:border-line-strong hover:bg-background",
   quiet: "text-secondary hover:bg-background hover:text-ink",
-  danger: "bg-error text-white hover:bg-error-ink",
+  danger: "bg-error text-on-error hover:bg-error-ink",
 };
 
 type ButtonStyle = keyof typeof BUTTON_STYLES;

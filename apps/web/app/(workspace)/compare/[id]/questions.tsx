@@ -49,7 +49,7 @@ export function Questions({ comparison, onAnswer }: QuestionsProps) {
     <section
       id="questions"
       aria-labelledby="questions-heading"
-      className="flex scroll-mt-20 flex-col gap-4 rounded-lg border border-line bg-surface p-6"
+      className="flex scroll-mt-20 flex-col gap-4 rounded-xl border border-line bg-surface p-6"
     >
       <div>
         <h2 id="questions-heading" className="text-title">

@@ -233,7 +233,7 @@ function Equation({ block, paperId, isOpen, onExplain }: EquationProps) {
       }`}
     >
       {block.picture ? (
-        <div className="overflow-x-auto mix-blend-multiply">
+        <div className="overflow-x-auto formula-picture">
           <Picture block={block} paperId={paperId} size={block.picture} />
         </div>
       ) : (

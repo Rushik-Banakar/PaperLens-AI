@@ -103,7 +103,7 @@ export type Explanation = {
   concept_key: string | null;
   depth: Proficiency;
   definition: string;
-  /** Empty when the paper does not say enough. */
+  /** Empty when nobody asked for it yet, or when the paper does not say enough. */
   role: string;
   example: string;
   prerequisites: { term: string; reason: string }[];
@@ -612,6 +612,11 @@ export function explain(request: {
   depth: Proficiency;
 }) {
   return sendSignedIn<Explanation>("POST", "/explanations", request);
+}
+
+/** Asks the AI what the paper uses the term for. */
+export function explainRole(id: string) {
+  return sendSignedIn<Explanation>("POST", `/explanations/${id}/role`);
 }
 
 export function reportExplanation(id: string) {

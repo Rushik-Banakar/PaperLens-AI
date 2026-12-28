@@ -59,7 +59,7 @@ export function PaperView({ id }: { id: string }) {
 
       {paper && (
         <>
-          <section className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-6">
+          <section className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-6">
             <div className="flex flex-col gap-2">
               <div role="status">
                 <StatusBadge status={paper.status} />
@@ -180,7 +180,7 @@ function Stages({ paper }: { paper: Paper }) {
   return (
     <section
       aria-labelledby="stages-heading"
-      className="rounded-lg border border-line bg-surface"
+      className="rounded-xl border border-line bg-surface"
     >
       <h2 id="stages-heading" className="px-6 py-4 text-title">
         Processing Stages

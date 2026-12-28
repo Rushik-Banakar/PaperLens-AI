@@ -113,7 +113,7 @@ function ReportBody({ saved }: { saved: Comparison }) {
       )}
 
       {!analysis && !step && !isDeleted && (
-        <div className="flex flex-col items-start gap-4 rounded-lg border border-line bg-surface p-6">
+        <div className="flex flex-col items-start gap-4 rounded-xl border border-line bg-surface p-6">
           <p>
             {requests === 1
               ? "All papers are summarized. The AI can now compare them with 1 request."
@@ -129,7 +129,7 @@ function ReportBody({ saved }: { saved: Comparison }) {
         </div>
       )}
       {step && (
-        <div className="rounded-lg border border-line bg-surface p-4">
+        <div className="rounded-xl border border-line bg-surface p-4">
           <p role="status" className="flex items-center gap-2">
             <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin" />
             {step}
@@ -221,7 +221,7 @@ type CardProps = { title: string; isWide?: boolean; children: ReactNode };
 function Card({ title, isWide = false, children }: CardProps) {
   return (
     <section
-      className={`flex min-w-0 flex-col gap-4 rounded-lg border border-line bg-surface p-6 ${isWide ? "lg:col-span-2" : ""}`}
+      className={`flex min-w-0 flex-col gap-4 rounded-xl border border-line bg-surface p-6 ${isWide ? "lg:col-span-2" : ""}`}
     >
       <h2 className="text-title">{title}</h2>
       {children}
