@@ -19,6 +19,14 @@ function New-Secret {
     [Convert]::ToBase64String($bytes) -replace '[+/=]', 'x'
 }
 
+function Copy-Settings([string]$Settings) {
+    # Copying anything else, even a screenshot, replaces them. So they can be copied again.
+    do {
+        Set-Clipboard $Settings
+        $answer = Read-Host "   Press Enter when they are pasted, or type C and Enter to copy them again"
+    } while ($answer.Trim() -eq "c")
+}
+
 $typed = Read-Host "Paste the connection string of your Neon database (it stays hidden)" -AsSecureString
 $address = [Runtime.InteropServices.Marshal]::PtrToStringBSTR(
     [Runtime.InteropServices.Marshal]::SecureStringToBSTR($typed)
@@ -65,7 +73,7 @@ $groqKey = [Environment]::GetEnvironmentVariable("GROQ_API_KEY", "User")
 if (-not $groqKey) { $groqKey = "PASTE_YOUR_GROQ_KEY_HERE" }
 $proxySecret = New-Secret
 $site = Read-Host "Name you want for the website at Vercel, such as paperlens-ai"
-Set-Clipboard @"
+$backendSettings = @"
 DEMO_MODE=true
 PROXY_SECRET=$proxySecret
 JWT_SECRET=$(New-Secret)
@@ -82,13 +90,13 @@ GROQ_API_KEY=$groqKey
 Write-Host ""
 Write-Host "1. The settings of the BACKEND are in your clipboard now. They contain secrets, so paste"
 Write-Host "   them only at Vercel: Environment Variables, click the first Key field, Ctrl+V."
-Read-Host "   Press Enter here when that is done"
+Copy-Settings $backendSettings
 $api = Read-Host "2. Address of the backend that Vercel shows, such as https://paperlens-api.vercel.app"
-Set-Clipboard @"
+$websiteSettings = @"
 NEXT_PUBLIC_DEMO=1
 PROXY_SECRET=$proxySecret
 API_INTERNAL_URL=$($api.Trim().TrimEnd('/'))
 "@
 Write-Host "   The settings of the WEBSITE are in your clipboard now. Paste them the same way."
-Read-Host "   Press Enter here when that is done, to empty the clipboard"
+Copy-Settings $websiteSettings
 Set-Clipboard " "
