@@ -57,6 +57,17 @@ def rate(question: str, passages: list[str], max_seconds: float) -> list[float] 
     return scores
 
 
+def compare(question: str, texts: list[str]) -> list[float]:
+    """How close each text is to the question in meaning, at most 1. Less exact than "rate"."""
+    if not texts:
+        return []
+    import numpy as np  # Loaded together with the models.
+
+    wanted, vectors = np.array(embed_question(question)), np.array(embed_passages(texts))
+    lengths = np.linalg.norm(vectors, axis=1) * np.linalg.norm(wanted)
+    return (vectors @ wanted / lengths).tolist()
+
+
 def unload() -> None:
     with _lock:
         _loaded.clear()

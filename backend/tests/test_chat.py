@@ -13,7 +13,7 @@ from app.chat.schemas import AskRequest
 from app.core.errors import AppError
 from app.papers import arxiv, worker
 from app.papers.arxiv import Abstract
-from app.search import indexer
+from app.search import indexer, local_models
 
 PAPER = {
     "method": "structured",
@@ -199,6 +199,24 @@ def test_other_sources_are_only_used_when_asked(ada, paper_id, ai, monkeypatch):
     assert (library["kind"], library["paper_id"]) == ("library", other_id)
     assert (outside["kind"], outside["arxiv_id"]) == ("arxiv", "1409.0473")
     assert outside["position"] is None
+
+
+def test_other_sources_without_the_ranking_model(ada, paper_id, ai, monkeypatch):
+    """The online demo has no memory for it."""
+    monkeypatch.setattr(local_models, "rate", lambda *_: None)
+    fitting = "Attention scores are divided by the square root with softmax."
+    make_ready(
+        ada, {"method": "structured", "blocks": [block(text="Cats sleep all day.")]}, b"%PDF-1.4 b"
+    )
+    make_ready(ada, {"method": "structured", "blocks": [block(text=fitting)]}, b"%PDF-1.4 c")
+    abstracts = [Abstract("1111.1111", "Birds", "They fly."), Abstract("1409.0473", "The", fitting)]
+    monkeypatch.setattr(arxiv, "search", lambda terms, limit: abstracts)
+    ask(ada, paper_id, f"{QUESTION} And softmax?", mode="sources")
+    outside = [p for p in ai.sent()["passages"] if p["kind"] != "paper"]
+    assert [(p["kind"], p["text"].splitlines()[-1]) for p in outside] == [
+        ("library", fitting),
+        ("arxiv", fitting),
+    ]
 
 
 def test_arxiv_problems_do_not_stop_the_answer(ada, paper_id, monkeypatch):

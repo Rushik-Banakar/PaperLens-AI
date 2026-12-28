@@ -30,6 +30,7 @@ FROM_PAPER = 6  # Passages. Together about 2,000 tokens, because of the free pla
 FROM_OUTSIDE = 2  # From the library, and the same number from arXiv.
 WEAK = -4.0  # A best score below this means that the search probably missed the point.
 USEFUL = 0.0  # Passages from other papers must really fit.
+CLOSE = 0.75  # The same limit for "compare", when there is no score of the ranking model.
 
 
 class State(TypedDict, total=False):
@@ -105,10 +106,10 @@ def look_outside(state: State, runtime: Runtime[Context]) -> State:
         hits = search_service.search(
             context.user_id, list(context.other_papers), query, FROM_OUTSIDE
         )
+        scores = None if any(hit.score is None for hit in hits) else [hit.score for hit in hits]
         outside += [
             _source("library", context.other_papers[hit.paper_id], hit)
-            for hit in hits
-            if hit.score is not None and hit.score > USEFUL
+            for hit in _fitting(query, hits, [hit.text for hit in hits], scores)
         ]
     # Only well-known technical terms leave this server, not the question.
     terms = list(dict.fromkeys(f.term for f in lexicon_for(context.blocks).find(query)))[:2]
@@ -123,8 +124,7 @@ def look_outside(state: State, runtime: Runtime[Context]) -> State:
     except AppError:
         return {"outside": outside, "notice": "arXiv did not answer, so it was not searched."}
     texts = [f"{abstract.title}\n{abstract.text}" for abstract in abstracts]
-    scores = local_models.rate(query, texts, search_service.RATING_SECONDS) or []
-    rated = sorted(zip(scores, abstracts, strict=False), key=lambda pair: -pair[0])
+    scores = local_models.rate(query, texts, search_service.RATING_SECONDS)
     outside += [
         {
             "kind": "arxiv",
@@ -137,10 +137,18 @@ def look_outside(state: State, runtime: Runtime[Context]) -> State:
             "last_position": None,
             "text": abstract.text[:1500],
         }
-        for score, abstract in rated[:FROM_OUTSIDE]
-        if score > USEFUL
+        for abstract in _fitting(query, abstracts, texts, scores)[:FROM_OUTSIDE]
     ]
     return {"outside": outside}
+
+
+def _fitting(query: str, found: list, texts: list[str], scores: list[float] | None) -> list:
+    """Only what really fits the question, best first."""
+    least = USEFUL
+    if scores is None:  # The online demo has no ranking model, or the computer is too busy.
+        scores, least = local_models.compare(query, texts), CLOSE
+    rated = sorted(zip(scores, found, strict=True), key=lambda pair: -pair[0])
+    return [item for score, item in rated if score > least]
 
 
 def write(state: State, runtime: Runtime[Context]) -> State:
