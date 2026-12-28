@@ -63,6 +63,9 @@ class Lexicon:
         text = " ".join(text.split())
         return self._look_up(WORD.findall(text), ignore_case=True) or text
 
+    def knows(self, text: str) -> bool:
+        return self._look_up(WORD.findall(text), ignore_case=True) is not None
+
     def find(self, text: str) -> list[Found]:
         """All terms from left to right. A longer term wins over a shorter one inside it."""
         words = list(WORD.finditer(text))
@@ -105,12 +108,23 @@ class Lexicon:
 @lru_cache
 def glossary() -> Lexicon:
     lexicon = Lexicon()
-    lines = Path(__file__).with_name("glossary.txt").read_text(encoding="utf-8").splitlines()
-    for line in lines:
-        if line and not line.startswith("#"):
-            names = [name.strip() for name in line.split("|")]
-            lexicon.add(names[0], names)
+    for names in _read_glossary():
+        lexicon.add(names[0], names)
     return lexicon
+
+
+def glossary_terms() -> list[str]:
+    return [names[0] for names in _read_glossary()]
+
+
+def _read_glossary() -> list[list[str]]:
+    """A line has the name of a concept and its other names."""
+    lines = Path(__file__).with_name("glossary.txt").read_text(encoding="utf-8").splitlines()
+    return [
+        [name.strip() for name in line.split("|")]
+        for line in lines
+        if line and not line.startswith("#")
+    ]
 
 
 def lexicon_for(blocks: Iterable[Block]) -> Lexicon:

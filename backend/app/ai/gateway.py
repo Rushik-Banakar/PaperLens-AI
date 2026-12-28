@@ -1,8 +1,8 @@
-"""The only place that talks to an AI provider.
+"""The only place that talks to AI providers.
 
-It checks the user's consent and daily limit, uses only the models listed here (all on
-Groq's free plan) and records every call. There is no paid fallback: when the free quota
-is used up, the user sees a message instead.
+It checks the user's consent and daily limit, uses only the models listed here (all on the free
+plans of Groq and, if it is set up, Cloudflare) and records every call. There is no paid
+fallback: when the free quotas are used up, the user sees a message instead.
 """
 
 import base64
@@ -14,7 +14,7 @@ import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import TypeVar
 from uuid import UUID
 
@@ -34,8 +34,9 @@ Answer = TypeVar("Answer", bound=BaseModel)
 Result = TypeVar("Result")
 
 URL = "https://api.groq.com/openai/v1/chat/completions"
+CLOUDFLARE_URL = "https://api.cloudflare.com/client/v4/accounts/{}/ai/v1/chat/completions"
 CALLS_PER_DAY = 60  # Per user. The free plan allows 100 per model for the whole app.
-DEMO_CALLS_PER_DAY = 12  # Per guest of the online demo.
+DEMO_CALLS_PER_DAY = 25  # Per person in the online demo.
 TIMEOUT = 10
 STREAM_SECONDS = 60  # The longest that writing one answer may take.
 DEFAULT_PAUSE = 60  # Seconds, when the provider does not say how long to wait.
@@ -46,6 +47,7 @@ class Model:
     name: str
     options: dict = field(default_factory=dict)
     can_see: bool = False
+    is_cloudflare: bool = False
 
 
 # The others are only used when the ones before them fail, and not for tasks with "best_only".
@@ -56,7 +58,11 @@ MODELS = (
     Model("openai/gpt-oss-120b", {"reasoning_effort": "low"}),
     Model("openai/gpt-oss-20b", {"reasoning_effort": "low"}),
 )
-# When the whole service has problems, a third try would only use up time and the user's limit.
+# At Cloudflare, all models share one free quota a day. The better model uses more of it, so it
+# only helps with pictures and code, where the smaller ones are not good enough.
+CLOUDFLARE_BEST = Model("@cf/qwen/qwen3.8-27b", can_see=True, is_cloudflare=True)
+CLOUDFLARE_MODEL = Model("@cf/openai/gpt-oss-120b", {"reasoning_effort": "low"}, is_cloudflare=True)
+# When a whole provider has problems, a third try there would only use up time and the user's limit.
 MOST_FAILURES = 2
 
 # Groq answers with status 400 if the model's JSON is broken.
@@ -112,7 +118,9 @@ def ask(
         request["max_completion_tokens"] = max_tokens
         request["response_format"] = {"type": "json_object"}
         with new_client() as client:
-            response = client.post(URL, json=request, headers=_headers(), timeout=timeout)
+            response = client.post(
+                _url(model), json=request, headers=_headers(model), timeout=timeout
+            )
         text = _rejected_answer(response)
         if text is None:
             _check_status(model, response)
@@ -123,7 +131,8 @@ def ask(
 
     if picture:
         patience = picture.patience
-    return _try_models(user_id, task, call, patience=patience, best_only=best_only)
+    models = _models_for(best_only, has_picture=picture is not None)
+    return _try_models(user_id, task, call, models, patience=patience)
 
 
 def write(
@@ -152,7 +161,7 @@ def write(
         deadline = time.monotonic() + STREAM_SECONDS
         with (
             new_client() as client,
-            client.stream("POST", URL, json=request, headers=_headers()) as response,
+            client.stream("POST", _url(model), json=request, headers=_headers(model)) as response,
         ):
             _check_status(model, response)
             for line in response.iter_lines():
@@ -176,15 +185,16 @@ def write(
         user_id,
         task,
         call,
+        _models_for(best_only),
         may_try_next=lambda: not has_begun,
         patience=patience,
-        best_only=best_only,
     )
     return model_name
 
 
 def can_see(model_name: str) -> bool:
-    return any(model.can_see for model in MODELS if model.name == model_name)
+    known = (*MODELS, CLOUDFLARE_BEST)
+    return any(model.can_see for model in known if model.name == model_name)
 
 
 def repair_backslashes(text: str) -> str:
@@ -240,25 +250,40 @@ def one_at_a_time(user_id: UUID, task: str, busy_message: str) -> Iterator[None]
         yield
 
 
+def _models_for(best_only: bool, has_picture: bool = False) -> tuple[Model, ...]:
+    """In the order in which we ask them."""
+    settings = get_ai_settings()
+    if not (settings.cloudflare_account_id and settings.cloudflare_api_token):
+        return MODELS[:1] if best_only else MODELS
+    if best_only:
+        return (MODELS[0], CLOUDFLARE_BEST)
+    if has_picture:
+        return (MODELS[0], CLOUDFLARE_BEST, *MODELS[1:])
+    return (*MODELS[:2], CLOUDFLARE_MODEL, *MODELS[2:])
+
+
 def _try_models(
     user_id: UUID,
     task: str,
     call: Callable[[Model, dict[str, int]], Result],
+    models: tuple[Model, ...],
     may_try_next: Callable[[], bool] = lambda: True,
     patience: float = 0,
-    best_only: bool = False,
 ) -> tuple[Result, str]:
     check_allowed(user_id)
-    models = MODELS[:1] if best_only else MODELS
     is_patient = patience > 0
-    failures = 0
-    for model in models:
-        if failures == MOST_FAILURES:
-            break
+    failures = {False: 0, True: 0}  # At Groq, and at Cloudflare.
+    for index, model in enumerate(models):
+        if failures[model.is_cloudflare] == MOST_FAILURES:
+            continue
         for _ in range(3):  # Again only after waiting, or if a patient caller got broken JSON.
-            wait = _paused_until.get(model.name, 0) - time.monotonic()
+            wait = _seconds_paused(model)
             if wait > 0:
-                if not model.can_see or wait > patience:
+                # Rather ask another good model now than wait for this one.
+                is_other_free = any(
+                    other.can_see and _seconds_paused(other) <= 0 for other in models[index + 1 :]
+                )
+                if not model.can_see or wait > patience or is_other_free:
                     break
                 patience -= wait
                 time.sleep(wait)
@@ -283,7 +308,7 @@ def _try_models(
                 raise _unavailable(models)
             may_repeat = is_patient and model.can_see and outcome in BROKEN_JSON
             if outcome != "quota" and not may_repeat:
-                failures += 1
+                failures[model.is_cloudflare] += 1
                 break
     raise _unavailable(models)
 
@@ -301,8 +326,20 @@ def _request(model: Model, instructions: str, content: str | list[dict]) -> dict
     }
 
 
-def _headers() -> dict[str, str]:
-    return {"Authorization": f"Bearer {get_ai_settings().groq_api_key.get_secret_value()}"}
+def _url(model: Model) -> str:
+    if model.is_cloudflare:
+        return CLOUDFLARE_URL.format(get_ai_settings().cloudflare_account_id)
+    return URL
+
+
+def _headers(model: Model = MODELS[0]) -> dict[str, str]:
+    settings = get_ai_settings()
+    key = settings.cloudflare_api_token if model.is_cloudflare else settings.groq_api_key
+    return {"Authorization": f"Bearer {key.get_secret_value()}"}
+
+
+def _seconds_paused(model: Model) -> float:
+    return _paused_until.get(model.name, 0) - time.monotonic()
 
 
 def _rejected_answer(response: httpx2.Response) -> str | None:
@@ -322,7 +359,10 @@ def _rejected_answer(response: httpx2.Response) -> str | None:
 
 def _check_status(model: Model, response: httpx2.Response) -> None:
     if response.status_code == 429:
-        _paused_until[model.name] = time.monotonic() + _seconds_to_wait(response)
+        until = time.monotonic() + _seconds_to_wait(model, response)
+        _paused_until[model.name] = until
+        if model.is_cloudflare:  # Its models share one quota.
+            _paused_until[CLOUDFLARE_BEST.name] = _paused_until[CLOUDFLARE_MODEL.name] = until
         raise _CallFailed("quota")
     if response.status_code != 200:
         raise _CallFailed(f"http_{response.status_code}")
@@ -370,7 +410,10 @@ def _record(
         )
 
 
-def _seconds_to_wait(response: httpx2.Response) -> float:
+def _seconds_to_wait(model: Model, response: httpx2.Response) -> float:
+    if model.is_cloudflare and b"daily" in response.read().lower():
+        now = datetime.now(UTC)  # The quota of the day starts again at midnight.
+        return 86_400 - (now.hour * 3600 + now.minute * 60 + now.second)
     try:
         seconds = float(response.headers["retry-after"])
     except (KeyError, ValueError):
@@ -379,8 +422,7 @@ def _seconds_to_wait(response: httpx2.Response) -> float:
 
 
 def _unavailable(models: tuple[Model, ...]) -> AppError:
-    now = time.monotonic()
-    waits = [_paused_until.get(model.name, 0) - now for model in models]
+    waits = [_seconds_paused(model) for model in models]
     if min(waits) > 0:
         return AppError(
             429,

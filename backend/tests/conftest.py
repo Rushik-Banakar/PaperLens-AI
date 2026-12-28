@@ -15,6 +15,7 @@ from helpers import FakeAi, FakeSearchModels
 from testcontainers.community.postgres import PostgresContainer
 
 from app.ai import gateway
+from app.concepts import meanings
 from app.core.config import (
     get_ai_settings,
     get_auth_settings,
@@ -46,8 +47,12 @@ def auth_environment(monkeypatch):
     monkeypatch.setenv("COOKIE_SECURE", "false")
     # Tests must never use a real key or the real AI service.
     monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    monkeypatch.delenv("CLOUDFLARE_ACCOUNT_ID", raising=False)
+    monkeypatch.delenv("CLOUDFLARE_API_TOKEN", raising=False)
     monkeypatch.setattr(gateway, "new_client", lambda: pytest.fail("Tried to call the AI service"))
     monkeypatch.setattr(gateway, "_paused_until", {})
+    # Most tests are about new explanations, so the list of known meanings is empty.
+    monkeypatch.setattr(meanings, "load", lambda: {})
     monkeypatch.setattr(arxiv, "PAUSE", 0)
     models = FakeSearchModels()
     for name in ("count_tokens", "embed_question", "embed_passages", "rate"):
@@ -63,6 +68,13 @@ def ai(monkeypatch):
     client = lambda: httpx2.Client(transport=httpx2.MockTransport(fake.handle))  # noqa: E731
     monkeypatch.setattr(gateway, "new_client", client)
     return fake
+
+
+@pytest.fixture
+def cloudflare(monkeypatch):
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "0123456789abcdef" * 2)
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "cloudflare-key")
+    get_ai_settings.cache_clear()
 
 
 @pytest.fixture(scope="session")

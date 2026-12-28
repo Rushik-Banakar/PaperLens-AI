@@ -1,5 +1,6 @@
 """Account rules: sign up, sign in, profile, AI consent and deletion."""
 
+from collections.abc import Callable
 from datetime import timedelta
 from uuid import UUID, uuid4
 
@@ -18,10 +19,13 @@ MAX_LOGIN_ATTEMPTS = 5
 LOGIN_WINDOW = timedelta(minutes=15)
 
 EXTERNAL_AI = "external_ai"
-CONSENT_POLICY_VERSION = "2026-12-27"  # Change this when the consent text changes.
+CONSENT_POLICY_VERSION = "2026-12-28"  # Change this when the consent text changes.
 
 
-def register(request: RegisterRequest) -> tuple[ProfileResponse, SessionTokens]:
+def register(
+    request: RegisterRequest, prepare: Callable[[Session, UUID], None] | None = None
+) -> tuple[ProfileResponse, SessionTokens]:
+    """ "prepare" adds more to the new account. If it fails, there is no account."""
     password_hash = hash_password(request.password.get_secret_value())
     user = User(id=uuid4(), email=request.email, password_hash=password_hash)
     with owner_session(user.id) as db:
@@ -34,6 +38,8 @@ def register(request: RegisterRequest) -> tuple[ProfileResponse, SessionTokens]:
             ) from None
         db.add(Profile(owner_id=user.id, display_name=request.display_name))
         db.flush()
+        if prepare:
+            prepare(db, user.id)
         return _load_profile(db, user.id), start_session(db, user.id)
 
 

@@ -54,6 +54,9 @@ class AuthSettings(BaseSettings):
 class AiSettings(BaseSettings):
     # Optional: without a key, everything except AI features works.
     groq_api_key: SecretStr | None = None
+    # A second provider, for when the free quota of the first is used up. Both or none.
+    cloudflare_account_id: str | None = Field(default=None, pattern=r"^([0-9a-f]{32})?$")
+    cloudflare_api_token: SecretStr | None = None
 
 
 class SearchSettings(BaseSettings):

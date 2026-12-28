@@ -16,8 +16,9 @@ from uuid import UUID, uuid4
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
 
+from app.accounts import service as accounts_service
 from app.accounts.models import ConsentEvent, LoginAttempt, Profile, User
-from app.accounts.schemas import ProfileResponse
+from app.accounts.schemas import ProfileResponse, RegisterRequest
 from app.accounts.service import (
     CONSENT_POLICY_VERSION,
     EXTERNAL_AI,
@@ -35,9 +36,11 @@ GUEST_EMAIL = "guest-{}@demo.invalid"  # ".invalid" can never be a real address.
 LIFETIME = timedelta(days=1)
 # A day, for one internet connection. A whole office can share one, so this only stops robots.
 STARTS_PER_CONNECTION = 30
-# The free database has 500 MB, and one guest needs about 2 MB. A new visitor always gets in:
-# when it is full, the oldest guest makes room.
-MAX_GUESTS = 100
+SIGN_UPS_PER_CONNECTION = 5
+# The free database has 500 MB, and one person needs about 2 MB. A new guest always gets in: when
+# it is full, the oldest guest makes room. Accounts stay until their owner deletes them.
+MAX_GUESTS = 70
+MAX_ACCOUNTS = 110
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +53,7 @@ def start(visitor: str) -> tuple[ProfileResponse, SessionTokens]:
         "Too many demos were started from this internet connection today. "
         "Please try again tomorrow, or with another connection."
     )
-    count_attempt(_visitor_key(visitor), STARTS_PER_CONNECTION, LIFETIME, message)
+    count_attempt(_visitor_key("demo", visitor), STARTS_PER_CONNECTION, LIFETIME, message)
     _delete_old_guests()
 
     guest = uuid4()
@@ -72,6 +75,25 @@ def start(visitor: str) -> tuple[ProfileResponse, SessionTokens]:
         _copy_demo(db, guest)
         tokens = start_session(db, guest)
     return get_profile(guest), tokens
+
+
+def register(request: RegisterRequest, visitor: str) -> tuple[ProfileResponse, SessionTokens]:
+    """A real account online. It starts with the demo papers, because nobody can add others."""
+    message = "Too many accounts were made from this internet connection today."
+    count_attempt(_visitor_key("account", visitor), SIGN_UPS_PER_CONNECTION, LIFETIME, message)
+    with anonymous_session() as db:
+        accounts = db.scalar(
+            select(func.count())
+            .select_from(User)
+            .where(User.email.notlike(GUEST_EMAIL.format("%")), User.id != DEMO_ID)
+        )
+    if accounts >= MAX_ACCOUNTS:
+        raise AppError(
+            503,
+            "ACCOUNTS_FULL",
+            "The free server has no room for more accounts. You can still look around as a guest.",
+        )
+    return accounts_service.register(request, prepare=_copy_demo)
 
 
 def demo_pdf(content_hash: bytes) -> bytes | None:
@@ -147,7 +169,7 @@ def _delete_old_guests() -> None:
         logger.info("Deleted %d old guests", len(old))
 
 
-def _visitor_key(address: str) -> str:
+def _visitor_key(purpose: str, address: str) -> str:
     """The database never holds the address of a visitor, only a keyed hash of it."""
     secret = get_auth_settings().jwt_secret.get_secret_value().encode()
-    return "demo:" + hmac.new(secret, address.encode(), hashlib.sha256).hexdigest()
+    return f"{purpose}:" + hmac.new(secret, address.encode(), hashlib.sha256).hexdigest()

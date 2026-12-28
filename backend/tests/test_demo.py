@@ -145,16 +145,64 @@ def test_old_guests_are_deleted(visit, owner_connection):
 def test_what_the_demo_does_not_offer(visit):
     guest = visit()
     guest.post("/api/v1/demo")
-    details = {"email": "x@example.com", "password": "correct horse battery"}
     paper_id = the_paper(guest)["id"]
     answers = [
         upload(guest),
         guest.post("/api/v1/papers/import", json={"arxiv": "1706.03762"}),
         guest.post(f"/api/v1/papers/{paper_id}/retry"),
-        guest.post("/api/v1/auth/login", json=details),
-        guest.post("/api/v1/auth/register", json=details | {"display_name": "X"}),
     ]
-    assert [answer.json()["code"] for answer in answers] == ["NOT_IN_DEMO"] * 5
+    assert [answer.json()["code"] for answer in answers] == ["NOT_IN_DEMO"] * 3
+
+
+ACCOUNT = {"email": "eve@example.com", "password": "correct horse battery", "display_name": "Eve"}
+
+
+def sign_up(browser, **changes):
+    return browser.post("/api/v1/auth/register", json=ACCOUNT | changes)
+
+
+def test_an_account_keeps_its_papers_and_notes(visit, owner_connection):
+    first = visit()
+    created = sign_up(first)
+    assert created.status_code == 201, created.text
+    # Unlike a guest, a person with an account decides about the AI themself.
+    assert created.json()["external_ai_consent"] is False
+    paper_id = the_paper(first)["id"]
+    assert first.get(f"/api/v1/papers/{paper_id}/pictures/2").content == PNG
+
+    owner_connection.execute("UPDATE users SET created_at = now() - interval '25 hours'")
+    assert visit().post("/api/v1/demo").status_code == 201  # Deletes old guests only.
+    second = visit()
+    login = {name: ACCOUNT[name] for name in ("email", "password")}
+    assert second.post("/api/v1/auth/login", json=login).status_code == 200
+    assert the_paper(second)["id"] == paper_id
+
+
+def test_there_is_room_for_a_number_of_accounts(visit, monkeypatch):
+    monkeypatch.setattr(demo, "MAX_ACCOUNTS", 2)  # The fixture already made one.
+    assert sign_up(visit()).status_code == 201
+    refused = sign_up(visit(), email="mallory@example.com")
+    assert (refused.status_code, refused.json()["code"]) == (503, "ACCOUNTS_FULL")
+    assert visit().post("/api/v1/demo").status_code == 201
+
+
+def test_one_connection_cannot_make_endless_accounts(visit, monkeypatch):
+    monkeypatch.setattr(demo, "SIGN_UPS_PER_CONNECTION", 1)
+    assert sign_up(visit()).status_code == 201
+    assert sign_up(visit(), email="b@example.com").json()["code"] == "TOO_MANY_ATTEMPTS"
+    assert sign_up(visit("5.6.7.8"), email="b@example.com").status_code == 201
+
+
+def test_nobody_can_sign_in_as_a_guest_or_the_demo_account(visit, owner_connection):
+    visit().post("/api/v1/demo")
+    emails = [row[0] for row in owner_connection.execute("SELECT email FROM users")]
+    others = [email for email in emails if email != "ada@example.com"]
+    assert len(others) == 2
+    for email in others:
+        for password in ("!", "correct horse battery"):
+            answer = visit().post("/api/v1/auth/login", json={"email": email, "password": password})
+            assert answer.status_code in (401, 422)
+        assert sign_up(visit(email), email=email).status_code in (409, 422)
 
 
 def test_only_the_website_may_call_the_api(visit, new_browser):

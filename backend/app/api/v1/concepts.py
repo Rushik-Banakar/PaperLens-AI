@@ -44,6 +44,12 @@ def explain(user: SignedInUser, request: ExplainRequest) -> ExplanationResponse:
     return ExplanationResponse.model_validate(service.explain(user.id, request))
 
 
+@router.post("/explanations/{explanation_id}/role")
+def add_role(user: SignedInUser, explanation_id: UUID) -> ExplanationResponse:
+    """Asks the AI model what the paper uses this term for."""
+    return ExplanationResponse.model_validate(service.add_role(user.id, explanation_id))
+
+
 @router.post("/explanations/{explanation_id}/report", status_code=status.HTTP_204_NO_CONTENT)
 def report(user: SignedInUser, explanation_id: UUID) -> None:
     service.report(user.id, explanation_id)

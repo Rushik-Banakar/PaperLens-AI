@@ -89,8 +89,12 @@ class FakeAi:
         self.requests, self.replies, self.default = [], [], {}
 
     def handle(self, request):
-        assert request.headers["authorization"] == "Bearer test-key"
         body = json.loads(request.content)
+        # Each provider must only get its own key and its own models.
+        is_cloudflare = request.url.host == "api.cloudflare.com"
+        key = "cloudflare-key" if is_cloudflare else "test-key"
+        assert request.headers["authorization"] == f"Bearer {key}"
+        assert body["model"].startswith("@cf/") == is_cloudflare
         self.requests.append(body)
         reply = self.replies.pop(0) if self.replies else self.default
         if isinstance(reply, Exception):

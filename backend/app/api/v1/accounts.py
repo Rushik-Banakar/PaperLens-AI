@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, Response, status
+from fastapi import APIRouter, Cookie, Request, Response, status
 
 from app.accounts import service, sessions
 from app.accounts.schemas import (
@@ -14,10 +14,11 @@ from app.accounts.schemas import (
     UpdateProfileRequest,
 )
 from app.accounts.sessions import REFRESH_TOKEN_LIFETIME, SessionTokens
-from app.api.dependencies import ACCESS_COOKIE, REFRESH_COOKIE, SignedInUser, not_in_demo
-from app.core.config import get_auth_settings
+from app.api.dependencies import ACCESS_COOKIE, REFRESH_COOKIE, SignedInUser, find_visitor
+from app.core.config import get_auth_settings, get_demo_settings
 from app.core.errors import AppError
 from app.core.security import ACCESS_TOKEN_LIFETIME
+from app.demo import service as demo
 
 router = APIRouter(tags=["accounts"])
 
@@ -27,18 +28,19 @@ REFRESH_PATH = "/api/v1/auth"  # Only sent where it is needed.
 RefreshCookie = Annotated[str | None, Cookie(alias=REFRESH_COOKIE)]
 
 
-@router.post(
-    "/auth/register",
-    status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(not_in_demo)],
-)
-def register(request: RegisterRequest, response: Response) -> ProfileResponse:
-    profile, tokens = service.register(request)
+@router.post("/auth/register", status_code=status.HTTP_201_CREATED)
+def register(
+    request: RegisterRequest, http_request: Request, response: Response
+) -> ProfileResponse:
+    if get_demo_settings().demo_mode:
+        profile, tokens = demo.register(request, find_visitor(http_request))
+    else:
+        profile, tokens = service.register(request)
     set_cookies(response, tokens)
     return profile
 
 
-@router.post("/auth/login", dependencies=[Depends(not_in_demo)])
+@router.post("/auth/login")
 def log_in(request: LoginRequest, response: Response) -> ProfileResponse:
     profile, tokens = service.log_in(request.email, request.password.get_secret_value())
     set_cookies(response, tokens)

@@ -5,9 +5,10 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from app.ai import gateway
-from app.concepts import prompt
+from app.concepts import meanings, prompt
 from app.concepts.models import Explanation, HiddenTerm
 from app.concepts.passages import Passage, find_passages
 from app.concepts.schemas import Depth, ExplainRequest
@@ -55,6 +56,13 @@ def explain(user_id: UUID, request: ExplainRequest) -> Explanation:
     if saved := _find_saved(user_id, paper.id, key, request.depth, style.name):
         return saved
 
+    # Selected words can mean something else in every paper. Concepts do not.
+    is_concept = request.position is None or lexicon.knows(request.term)
+    if is_concept and _reuse(user_id, paper.id, term, key, request.depth, style.name):
+        if saved := _find_saved(user_id, paper.id, key, request.depth, style.name):
+            return saved
+        raise _paper_not_found()
+
     busy = "Another explanation is still being written."
     with gateway.one_at_a_time(user_id, "explain", busy):
         # Perhaps the same explanation was made while this request was waiting.
@@ -89,22 +97,42 @@ def explain(user_id: UUID, request: ExplainRequest) -> Explanation:
             with owner_session(user_id) as db:
                 db.add(explanation)
         except IntegrityError:  # The paper was deleted in the meantime.
-            raise AppError(
-                404, "PAPER_NOT_FOUND", "This paper does not exist or was deleted."
-            ) from None
+            raise _paper_not_found() from None
+        return explanation
+
+
+def add_role(user_id: UUID, explanation_id: UUID) -> Explanation:
+    """Ask what this paper uses the term for. Meanings that are used again do not say it."""
+    explanation = _get(user_id, explanation_id)
+    if explanation.role:
+        return explanation
+    paper, blocks = _get_blocks(user_id, explanation.paper_id)
+    lexicon = lexicon_for(blocks)
+    lexicon.add(explanation.term, [explanation.term])
+    busy = "Another explanation is still being written."
+    with gateway.one_at_a_time(user_id, "explain", busy):
+        explanation = _get(user_id, explanation_id)
+        passages = find_passages(blocks, lexicon, explanation.term, None)
+        if explanation.role or not passages:
+            return explanation
+        answer, _ = gateway.ask(
+            user_id,
+            "explanation_role",
+            prompt.role_instructions(explanation.depth),
+            prompt.content(explanation.term, paper.title, passages),
+            prompt.RoleAnswer,
+        )
+        with owner_session(user_id) as db:
+            explanation = _find(db, user_id, explanation_id)
+            for name, value in _check_role(answer, passages).items():
+                setattr(explanation, name, value)
         return explanation
 
 
 def report(user_id: UUID, explanation_id: UUID) -> None:
     """Stop using a wrong explanation. The next request makes a new one."""
     with owner_session(user_id) as db:
-        explanation = db.scalar(
-            select(Explanation).where(
-                Explanation.owner_id == user_id, Explanation.id == explanation_id
-            )
-        )
-        if explanation is None:
-            raise AppError(404, "EXPLANATION_NOT_FOUND", "This explanation does not exist.")
+        explanation = _find(db, user_id, explanation_id)
         explanation.reported_at = explanation.reported_at or func.now()
 
 
@@ -118,6 +146,72 @@ def hide_term(user_id: UUID, paper_id: UUID, term: str) -> None:
         )
 
 
+def _reuse(user_id: UUID, paper_id: UUID, term: str, key: str, depth: Depth, style: str) -> bool:
+    """Save a meaning that is already known, without AI: from the list for everyone, or from
+    another paper of this user. Returns whether there was one."""
+    with owner_session(user_id) as db:
+        same = [
+            Explanation.owner_id == user_id,
+            Explanation.term_key == key,
+            Explanation.depth == depth,
+        ]
+        reported = select(Explanation.id).where(*same, Explanation.reported_at.isnot(None))
+        if db.scalar(reported.limit(1)):
+            return False  # The user called it wrong, so it must be a new one.
+        # The list knows nothing about the notes that a user wrote for the AI.
+        if known := None if style else meanings.find_meaning(key, depth):
+            prerequisites = [item.model_dump() for item in known.prerequisites]
+        else:
+            known = db.scalar(
+                select(Explanation)
+                .where(*same, Explanation.version == prompt.VERSION, Explanation.style == style)
+                .order_by(Explanation.created_at.desc())
+                .limit(1)
+            )
+            if known is None:
+                return False
+            prerequisites = known.prerequisites
+        copy = Explanation(
+            owner_id=user_id,
+            paper_id=paper_id,
+            term=term,
+            term_key=key,
+            depth=depth,
+            version=prompt.VERSION,
+            style=style,
+            definition=known.definition,
+            example=known.example,
+            prerequisites=prerequisites,
+            role="",
+            evidence=[],
+            model=known.model,
+        )
+        try:
+            with db.begin_nested():
+                db.add(copy)
+        except IntegrityError:
+            pass  # A second request was faster, or the paper was deleted.
+        return True
+
+
+def _get(user_id: UUID, explanation_id: UUID) -> Explanation:
+    with owner_session(user_id) as db:
+        return _find(db, user_id, explanation_id)
+
+
+def _find(db: Session, user_id: UUID, explanation_id: UUID) -> Explanation:
+    explanation = db.scalar(
+        select(Explanation).where(Explanation.owner_id == user_id, Explanation.id == explanation_id)
+    )
+    if explanation is None:
+        raise AppError(404, "EXPLANATION_NOT_FOUND", "This explanation does not exist.")
+    return explanation
+
+
+def _paper_not_found() -> AppError:
+    return AppError(404, "PAPER_NOT_FOUND", "This paper does not exist or was deleted.")
+
+
 def _is_in(block: Block, words: str, term: str, lexicon: Lexicon) -> bool:
     """True for selected words, and for a marked term that is spelled differently there."""
     if " ".join(words.split()) in " ".join(block.text.split()):
@@ -125,7 +219,7 @@ def _is_in(block: Block, words: str, term: str, lexicon: Lexicon) -> bool:
     return any(found.term == term for found in lexicon.find(block.text))
 
 
-def _check_role(answer: prompt.Answer, passages: list[Passage]) -> dict:
+def _check_role(answer: prompt.RoleAnswer, passages: list[Passage]) -> dict:
     """Keep a statement about the paper only if it names passages that we really sent."""
     numbers = sorted({n for n in answer.sources if 1 <= n <= len(passages)})
     if not answer.role or not numbers:

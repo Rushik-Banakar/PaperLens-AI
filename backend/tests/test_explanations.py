@@ -8,6 +8,8 @@ import pytest
 from helpers import FakeParser, add_paper, allow_ai, block
 
 from app.ai import gateway
+from app.concepts import meanings
+from app.concepts.terms import glossary_terms, simplify
 from app.papers import worker
 
 FIRST, SECOND, THIRD = (model.name for model in gateway.MODELS)
@@ -164,6 +166,92 @@ def test_the_same_request_twice_at_once_uses_ai_once(ada, paper_id, ai):
     assert len(ai.requests) == 1
 
 
+# --- Meanings that are used again
+
+
+MEANING = {
+    "definition": "Dropout ignores random units.",
+    "example": "A team without some players.",
+    "prerequisites": [{"term": "overfitting", "reason": "It prevents it."}],
+    "model": "a-model",
+}
+
+
+@pytest.fixture
+def known_meaning(monkeypatch):
+    monkeypatch.setattr(meanings, "load", lambda: {"dropout": {"beginner": MEANING}})
+
+
+def add_second_paper(browser):
+    paper_id = add_paper(browser, b"%PDF-1.4 another paper")
+    worker.process_next(FakeParser(PAPER))
+    return paper_id
+
+
+def test_a_known_meaning_needs_no_ai(ada, paper_id, ai, known_meaning):
+    allow_ai(ada, False)  # Nothing is sent, so nobody has to allow it.
+    explanation = explain(ada, paper_id, term="Dropout", position=1).json()
+    assert explanation | MEANING == explanation
+    assert (explanation["role"], explanation["evidence"]) == ("", [])
+    assert explain(ada, paper_id).json()["id"] == explanation["id"]
+    assert get_concepts(ada, paper_id)["explanations"] == [explanation]
+    assert ai.requests == []
+
+
+def test_the_role_in_the_paper_is_asked_separately(ada, paper_id, ai, known_meaning):
+    explanation = explain(ada, paper_id).json()
+    url = f"/api/v1/explanations/{explanation['id']}/role"
+    ai.default = {"role": ANSWER["role"], "sources": [1]}
+    answer = ada.post(url).json()
+    assert (answer["definition"], answer["role"]) == (MEANING["definition"], ANSWER["role"])
+    assert answer["evidence"][0]["position"] == 1
+    assert ada.post(url).json() == answer
+    assert get_concepts(ada, paper_id)["explanations"] == [answer]
+    assert len(ai.requests) == 1
+
+
+def test_a_role_without_a_real_source_is_not_kept(ada, paper_id, ai, known_meaning):
+    explanation = explain(ada, paper_id).json()
+    ai.default = {"role": "It is magic.", "sources": [9]}
+    answer = ada.post(f"/api/v1/explanations/{explanation['id']}/role").json()
+    assert (answer["role"], answer["evidence"]) == ("", [])
+
+
+def test_a_meaning_that_the_user_calls_wrong_is_written_again(ada, paper_id, ai, known_meaning):
+    wrong = explain(ada, paper_id).json()
+    ada.post(f"/api/v1/explanations/{wrong['id']}/report")
+    assert explain(ada, paper_id).json()["definition"] == ANSWER["definition"]
+    assert len(ai.requests) == 1
+
+
+def test_a_meaning_is_used_again_in_another_paper(ada, new_user, paper_id, ai):
+    explain(ada, paper_id)
+    other = add_second_paper(ada)
+    again = explain(ada, other, position=1).json()
+    assert (again["definition"], again["role"]) == (ANSWER["definition"], "")
+    assert len(ai.requests) == 1
+
+    # Selected words can mean something else there, and other users get their own.
+    explain(ada, paper_id, term="softmax is fast", position=2)
+    explain(ada, other, term="softmax is fast", position=2)
+    assert len(ai.requests) == 3
+    bob = new_user("bob")
+    allow_ai(bob)
+    other = add_second_paper(bob)
+    assert bob.post(f"/api/v1/explanations/{again['id']}/role").status_code == 404
+    explain(bob, other)
+    assert len(ai.requests) == 4
+
+
+def test_the_list_fits_to_the_marked_terms():
+    known = json.loads(meanings.FILE.read_text(encoding="utf-8"))
+    assert set(known) == {simplify(term) for term in glossary_terms()}
+    for key, entries in known.items():
+        assert set(entries) == {"beginner", "intermediate", "advanced"}, key
+        for entry in entries.values():
+            assert len(meanings.Meaning.model_validate(entry).definition) > 20, key
+
+
 # --- Privacy
 
 
@@ -255,6 +343,30 @@ def test_a_used_up_model_is_left_alone(ada, paper_id, ai):
     assert 190 <= failed.json()["retry_after"] <= 200
     explain(ada, paper_id, term="overfitting")
     assert len(ai.requests) == 6  # The last request did not reach the service.
+
+
+CLOUDFLARE = gateway.CLOUDFLARE_MODEL.name
+
+
+def test_the_second_provider_helps_when_the_first_is_used_up(ada, paper_id, ai, cloudflare):
+    ai.replies = [httpx2.Response(429, headers={"retry-after": "300"})] * 2
+    assert explain(ada, paper_id).json()["model"] == CLOUDFLARE
+    assert ai.models == [FIRST, SECOND, CLOUDFLARE]
+
+
+def test_the_second_provider_helps_when_the_first_is_down(ada, paper_id, ai, cloudflare):
+    ai.replies = [httpx2.Response(500), httpx2.ConnectError("down")]
+    assert explain(ada, paper_id).json()["model"] == CLOUDFLARE
+
+
+def test_the_daily_quota_of_the_second_provider(ada, paper_id, ai, cloudflare):
+    used_up = {"errors": [{"message": "you have used up your daily free allocation"}]}
+    ai.replies = [httpx2.Response(429, headers={"retry-after": "300"})] * 2
+    ai.replies.append(httpx2.Response(429, json=used_up))
+    assert explain(ada, paper_id).json()["model"] == THIRD
+    explain(ada, paper_id, term="softmax")
+    assert ai.models == [FIRST, SECOND, CLOUDFLARE, THIRD, THIRD]
+    assert gateway._seconds_paused(gateway.CLOUDFLARE_BEST) > 60
 
 
 def test_there_is_a_daily_limit_per_user(ada, paper_id, ai, monkeypatch):
