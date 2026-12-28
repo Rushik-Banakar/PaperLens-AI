@@ -9,7 +9,17 @@ Browser -> Next.js (apps/web) -> FastAPI (backend) -> PostgreSQL + pgvector
 
 The API saves an uploaded PDF in the database. The worker finds it there, lets the parser read it, and saves the article. A PDF from the internet can be malicious, so the parser has no network and no passwords.
 
-The reader marks technical terms with a word list, without AI. When you ask for an explanation, the API sends the term and a few short passages to a free model at Groq, and saves the answer. This only happens after you allow it in Settings.
+The reader marks technical terms with a word list, without AI. "Dropout" means the same in every paper, so the general meanings of these terms were written once (`backend/app/concepts/meanings.json`) and appear at once, for everyone and without AI. A button asks what the term does in this paper. Only then the API sends the term and a few short passages to a free model. For other terms, the API asks the model for both, and uses the meaning again in your other papers. Words that you select yourself are never shared. All of this only happens after you allow it in Settings.
+
+There are two AI providers with free plans, Groq and Cloudflare (`backend/app/ai/gateway.py`). If a model is used up or does not answer, the next one is asked:
+
+```text
+text      Groq main model -> Groq backup -> Cloudflare -> small Groq backup
+pictures  Groq main model -> the same model at Cloudflare -> backups, which only see the text
+code      Groq main model -> the same model at Cloudflare
+```
+
+Without the settings for Cloudflare, only Groq is used.
 
 For the chat, the worker cuts each paper into passages and turns them into vectors. A question then takes these steps (`backend/app/chat/flow.py`, built with LangGraph):
 
@@ -19,7 +29,7 @@ search -> weak result? rephrase and search once more
        -> write the answer, live -> keep only citations of passages that were really sent
 ```
 
-The search uses two small models that run on your own CPU. Only the question, short parts of the conversation and the best passages go to Groq. arXiv only gets technical terms, never the question.
+The search uses two small models that run on your own CPU. Only the question, short parts of the conversation and the best passages go to the AI provider. arXiv only gets technical terms, never the question.
 
 The equation explorer sends the picture of an equation to a model that can see, because the text of a formula in a PDF is usually scrambled. For the worked example, the model only chooses small numbers and formulas. Our own calculator (`backend/app/equations/calculator.py`) computes the results. It knows a short list of operations and never runs the formulas as code.
 

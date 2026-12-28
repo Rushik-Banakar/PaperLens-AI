@@ -12,7 +12,7 @@ Reading a new PDF needs up to 3 GB of memory, so the parser and the worker do no
 ```text
 visitor -> website at Vercel -> backend at Vercel -> database at Neon
                 (adds PROXY_SECRET)     |
-                                        -> Groq (AI)
+                                        -> Groq and Cloudflare (AI)
 ```
 
 ## 1. Database
@@ -52,6 +52,13 @@ Then run the script of step 1 with `-OnlyPapers`. Only use papers whose license 
 ## How the demo is protected
 
 - **Every visitor gets an own guest account** with a copy of the papers. After a day it is deleted, as soon as somebody starts a new demo. The database lets nobody read the rows of others.
-- **Limits:** at most 100 guests at a time (the oldest one makes room for a new one, so nobody is refused), 30 demos per internet connection each day, 12 AI calls per guest, and the free daily limit of Groq for all together. Without payment details nothing can cost money: if a free limit is used up, the demo stops for a while.
+- **Limits:** at most 70 guests at a time (the oldest one makes room for a new one, so nobody is refused) and 110 accounts, 30 guests and 5 new accounts per internet connection each day, 25 AI calls per person each day, and the free daily limits of Groq and Cloudflare for all together. Without payment details nothing can cost money: if a free limit is used up, the demo stops for a while.
 - **`PROXY_SECRET`:** the backend only answers requests that came through the website. So the visitor's address, which the limits need, cannot be faked. The database only stores a keyed hash of it.
-- Nobody can register, sign in with a password or add papers.
+- **Accounts:** anybody can create one and gets a copy of the demo papers. It stays until its owner deletes it. There is no email, so an address is not confirmed and a forgotten password cannot be reset.
+- Nobody can add papers.
+
+## Second AI provider (optional)
+
+1. Create a free account at [dash.cloudflare.com](https://dash.cloudflare.com). The free Workers plan gives 10,000 "neurons" a day and refuses requests after that, so it costs nothing.
+2. Under **Workers AI > Use REST API**, create a token for Workers AI and copy the account ID.
+3. In the backend project at Vercel, add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`, and redeploy.

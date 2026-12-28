@@ -4,7 +4,7 @@
 
 **Understand AI research papers, instead of just reading them.** PaperLens AI turns a PDF into a clean article, answers questions with links to the exact passage, and helps you build the method in PyTorch.
 
-### [Try the live demo](https://paperlens-ai-rushik.vercel.app) (no account needed)
+### [Try the live demo](https://paperlens-ai-rushik.vercel.app) (look around as a guest, or create an account)
 
 ![The reader with a paper on the left and an answer with sources on the right](docs/images/reader-chat.jpg)
 
@@ -32,13 +32,37 @@
 <td align="center">Compare papers</td>
 <td align="center">Knowledge graph</td>
 </tr>
+<tr>
+<td><img src="docs/images/home.jpg" alt="The home page with an example of an explained word"></td>
+<td><img src="docs/images/reader-dark.jpg" alt="The reader in dark mode"></td>
+<td></td>
+</tr>
+<tr>
+<td align="center">Home page</td>
+<td align="center">Dark mode</td>
+<td></td>
+</tr>
 </table>
+
+## What each section does
+
+The website shows the same guide under **What's inside**, and after signing in under **Guide**.
+
+| Section | What it does | How to use it |
+|---|---|---|
+| **Dashboard** | Your starting page, with the papers you are reading. | Open a paper under Continue Reading to go back to where you stopped. |
+| **Research Library** | All your papers. From here you read them, ask questions, and open their summary, figures and code. | Point at a marked word for its meaning, ask the assistant beside the text, or open Research-to-Code. |
+| **Discover Papers** | Searches arXiv and OpenAlex for a topic. | Describe the topic, open the results you like, and press Find related papers to go on. |
+| **Compare Papers** | Two to five papers side by side: goal, method, data and results. | Choose the papers, ask a question about all of them, or save the report as a PDF. |
+| **Knowledge Graph** | A map of the ideas in your papers, and what to learn first. | Click an idea to see its meaning, and follow the arrows from the basics to the harder ideas. |
+| **My Notes** | Every note and bookmark that you made while reading. | Select text in a paper and write a note. Here you find it again and jump back to it. |
+| **Settings** | Your level, light or dark, and what the AI may remember. | Choose beginner, intermediate or advanced, and allow or stop AI features. |
 
 ## How it is built
 
-![Browser to Next.js to FastAPI, which uses PostgreSQL and the models at Groq. A worker reads PDFs with a sealed parser.](docs/images/architecture.png)
+![Browser to Next.js to FastAPI, which uses PostgreSQL and the models at Groq and Cloudflare. A worker reads PDFs with a sealed parser.](docs/images/architecture.png)
 
-**Frontend:** Next.js, React, TypeScript, Tailwind CSS. **Backend:** Python, FastAPI, SQLAlchemy, PostgreSQL with pgvector. **AI:** LangGraph, local embedding and ranking models, free models at Groq. **Operation:** Docker, GitHub Actions, Vercel, Neon.
+**Frontend:** Next.js, React, TypeScript, Tailwind CSS. **Backend:** Python, FastAPI, SQLAlchemy, PostgreSQL with pgvector. **AI:** LangGraph, local embedding and ranking models, free models at Groq and Cloudflare. **Operation:** Docker, GitHub Actions, Vercel, Neon.
 
 The chat and the code agent are LangGraph graphs.
 
@@ -55,7 +79,8 @@ Some decisions behind it:
 - **Code checks the AI.** Citations, numbers, calculations and the written Python are checked by normal code. Generated code is read, never run.
 - **PDFs are not trusted.** The parser runs in a container without network and passwords.
 - **Users are separated by the database.** PostgreSQL row-level security applies even if a query in the code forgets the owner.
-- **No costs.** Everything runs on free plans, with limits per user and two backup models.
+- **No costs.** Everything runs on free plans, with limits per user. If one AI provider is used up or down, another one takes over.
+- **Nothing is asked twice.** The meanings of 271 common terms were written once and are used for everyone. Other meanings are used again in all papers of a user.
 
 More: [how each part works](docs/HOW_IT_WORKS.md), [architecture](docs/SYSTEM_ARCHITECTURE.md), [decisions and their reasons](docs/DECISION_LOG.md).
 
@@ -79,7 +104,7 @@ The sample is small. [The quality report](docs/QUALITY_REPORT.md) explains how i
 You need Docker Desktop.
 
 1. Copy `.env.example` to `.env` and fill in the three secrets. The file shows how to make them.
-   For explanations, chat and summaries, also set `GROQ_API_KEY` (free, no payment details needed). Without it, everything else works.
+   For explanations, chat and summaries, also set `GROQ_API_KEY` (free, no payment details needed). Without it, everything else works. A free Cloudflare account can be a second provider: set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`.
 2. Start everything:
 
    ```powershell
