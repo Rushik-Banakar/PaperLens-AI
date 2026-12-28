@@ -36,15 +36,7 @@
 
 ## How it is built
 
-```mermaid
-flowchart LR
-    B[Browser] --> W[Next.js]
-    W --> A[FastAPI]
-    A --> D[(PostgreSQL<br>pgvector)]
-    A --> G[Free models at Groq]
-    K[Worker] --> D
-    K --> P[PDF parser<br>no network, no passwords]
-```
+![Browser to Next.js to FastAPI, which uses PostgreSQL and the models at Groq. A worker reads PDFs with a sealed parser.](docs/images/architecture.png)
 
 **Frontend:** Next.js, React, TypeScript, Tailwind CSS. **Backend:** Python, FastAPI, SQLAlchemy, PostgreSQL with pgvector. **AI:** LangGraph, local embedding and ranking models, free models at Groq. **Operation:** Docker, GitHub Actions, Vercel, Neon.
 
@@ -52,23 +44,11 @@ The chat and the code agent are LangGraph graphs.
 
 **Chat:**
 
-```mermaid
-flowchart LR
-    S[Search] --> E{Weak result?}
-    E -- yes, once --> R[Rephrase] --> S
-    E -- no --> X[Write the answer] --> C[Keep only real citations]
-```
+![Search, rephrase once if the result is weak, write the answer, keep only real citations](docs/images/chat-flow.png)
 
 **Research-to-Code:**
 
-```mermaid
-flowchart LR
-    F[Find passages] --> L[Plan] --> M{Detail missing?}
-    M -- yes --> U[Search for it] --> O[Write code]
-    M -- no --> O --> H{Mistakes?}
-    H -- yes, at most twice --> Y[Correct] --> H
-    H -- no --> Z[Save]
-```
+![Find passages, plan, search for a missing detail, write code, check it and correct it at most twice, save](docs/images/code-agent.png)
 
 Some decisions behind it:
 

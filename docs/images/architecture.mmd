@@ -1,0 +1,7 @@
+flowchart LR
+    B[Browser] --> W[Next.js]
+    W --> A[FastAPI]
+    A --> D[(PostgreSQL<br>pgvector)]
+    A --> G[Free models at Groq]
+    K[Worker] --> D
+    K --> P[PDF parser<br>no network, no passwords]

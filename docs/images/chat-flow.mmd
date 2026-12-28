@@ -1,0 +1,4 @@
+flowchart LR
+    S[Search] --> E{Weak result?}
+    E -- yes, once --> R[Rephrase] --> S
+    E -- no --> X[Write the answer] --> C[Keep only real citations]

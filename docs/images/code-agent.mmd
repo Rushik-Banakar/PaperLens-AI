@@ -1,0 +1,6 @@
+flowchart LR
+    F[Find passages] --> L[Plan] --> M{Detail missing?}
+    M -- yes --> U[Search for it] --> O[Write code]
+    M -- no --> O --> H{Mistakes?}
+    H -- yes, at most twice --> Y[Correct] --> H
+    H -- no --> Z[Save]
