@@ -106,7 +106,8 @@ def test_wrong_password_and_unknown_email_look_the_same(browser, new_browser):
     unknown_email = log_in(new_browser(), email="nobody@example.com")
 
     assert wrong_password.status_code == unknown_email.status_code == 401
-    assert wrong_password.json()["message"] == unknown_email.json()["message"]
+    for response in (wrong_password, unknown_email):
+        assert response.json()["message"] == "Email or password is incorrect."
 
 
 def test_repeated_failures_are_throttled_and_recover(browser, new_browser, owner_connection):
@@ -301,6 +302,7 @@ def test_delete_account_needs_the_password_and_removes_everything(
 
     wrong = browser.request("DELETE", "/api/v1/me", json={"password": "wrong password"})
     assert wrong.status_code == 403
+    assert wrong.json()["message"] == "Password is incorrect."
     assert browser.get("/api/v1/me").status_code == 200
 
     access = browser.cookies[ACCESS_COOKIE]

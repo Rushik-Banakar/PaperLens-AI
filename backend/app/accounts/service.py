@@ -86,8 +86,8 @@ def delete_account(user_id: UUID, password: str) -> None:
 
 def _check_password(email: str, password: str, message: str, status: int = 401) -> User:
     # Count the attempt before checking it, so parallel guesses cannot slip through.
-    message = "Too many attempts. Please wait a few minutes and try again."
-    count_attempt(email, MAX_LOGIN_ATTEMPTS, LOGIN_WINDOW, message)
+    too_many = "Too many attempts. Please wait a few minutes and try again."
+    count_attempt(email, MAX_LOGIN_ATTEMPTS, LOGIN_WINDOW, too_many)
     with anonymous_session() as db:
         user = db.scalar(select(User).where(User.email == email))
     if not verify_password(password, user.password_hash if user else None):
