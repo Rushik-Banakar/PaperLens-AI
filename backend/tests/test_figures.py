@@ -137,6 +137,15 @@ def test_without_a_model_that_can_see(ada, paper_id, ai):
     assert "data:image" not in str(ai.requests[1])
 
 
+def test_the_same_model_at_the_second_provider_sees_it_too(ada, paper_id, ai, cloudflare):
+    ai.replies = [httpx2.Response(503), ANALYSIS]
+    assert analyze(ada, paper_id).json()["content"]["from_picture"] is True
+    assert ai.models[1] == gateway.CLOUDFLARE_BEST.name
+    assert "data:image" in str(ai.requests[1])
+    # Thinking would use up twice as much of the free quota.
+    assert ai.requests[1]["chat_template_kwargs"] == {"enable_thinking": False}
+
+
 def test_a_short_wait_for_the_model_that_can_see(ada, paper_id, ai, slept):
     ai.replies = [httpx2.Response(429, headers={"retry-after": "12"}), ANALYSIS]
     assert analyze(ada, paper_id).json()["content"]["from_picture"] is True

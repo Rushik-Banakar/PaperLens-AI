@@ -38,6 +38,7 @@ CLOUDFLARE_URL = "https://api.cloudflare.com/client/v4/accounts/{}/ai/v1/chat/co
 CALLS_PER_DAY = 60  # Per user. The free plan allows 100 per model for the whole app.
 DEMO_CALLS_PER_DAY = 25  # Per person in the online demo.
 TIMEOUT = 10
+CLOUDFLARE_EXTRA = 20  # More seconds for Cloudflare. A long answer took it 10 where Groq needs 2.
 STREAM_SECONDS = 60  # The longest that writing one answer may take.
 DEFAULT_PAUSE = 60  # Seconds, when the provider does not say how long to wait.
 
@@ -60,7 +61,13 @@ MODELS = (
 )
 # At Cloudflare, all models share one free quota a day. The better model uses more of it, so it
 # only helps with pictures and code, where the smaller ones are not good enough.
-CLOUDFLARE_BEST = Model("@cf/qwen/qwen3.8-27b", can_see=True, is_cloudflare=True)
+CLOUDFLARE_BEST = Model(
+    "@cf/qwen/qwen3.8-27b",
+    # With thinking, the same answer took three times as long and twice the quota.
+    {"chat_template_kwargs": {"enable_thinking": False}},
+    can_see=True,
+    is_cloudflare=True,
+)
 CLOUDFLARE_MODEL = Model("@cf/openai/gpt-oss-120b", {"reasoning_effort": "low"}, is_cloudflare=True)
 # When a whole provider has problems, a third try there would only use up time and the user's limit.
 MOST_FAILURES = 2
@@ -119,7 +126,10 @@ def ask(
         request["response_format"] = {"type": "json_object"}
         with new_client() as client:
             response = client.post(
-                _url(model), json=request, headers=_headers(model), timeout=timeout
+                _url(model),
+                json=request,
+                headers=_headers(model),
+                timeout=timeout + CLOUDFLARE_EXTRA if model.is_cloudflare else timeout,
             )
         text = _rejected_answer(response)
         if text is None:
@@ -161,7 +171,13 @@ def write(
         deadline = time.monotonic() + STREAM_SECONDS
         with (
             new_client() as client,
-            client.stream("POST", _url(model), json=request, headers=_headers(model)) as response,
+            client.stream(
+                "POST",
+                _url(model),
+                json=request,
+                headers=_headers(model),
+                timeout=TIMEOUT + CLOUDFLARE_EXTRA if model.is_cloudflare else TIMEOUT,
+            ) as response,
         ):
             _check_status(model, response)
             for line in response.iter_lines():
