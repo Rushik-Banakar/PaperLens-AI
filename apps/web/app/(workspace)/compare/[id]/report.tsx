@@ -19,6 +19,7 @@ import {
   isShared,
   nameOf,
 } from "@/lib/comparisons";
+import { AI_REQUESTS_PER_DAY } from "@/lib/demo";
 import { makePdf } from "@/lib/pdf";
 import { usePolled } from "@/lib/use-polled";
 import { ComparisonTable } from "./comparison-table";
@@ -116,7 +117,7 @@ function ReportBody({ saved }: { saved: Comparison }) {
           <p>
             {requests === 1
               ? "All papers are summarized. The AI can now compare them with 1 request."
-              : `The AI first summarizes each paper and then compares them. This takes ${requests} of your 60 AI requests per day, and a few minutes. The summaries are saved for later.`}
+              : `The AI first summarizes each paper and then compares them. This takes ${requests} of your ${AI_REQUESTS_PER_DAY} AI requests per day, and a few minutes. The summaries are saved for later.`}
           </p>
           <p className="text-small text-secondary">
             Short passages of the papers are sent to an external AI service.

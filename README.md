@@ -2,6 +2,8 @@
 
 PaperLens AI helps you read AI research papers. It turns a PDF into a clean article, explains technical terms in the context of that paper, answers questions about it and summarizes it.
 
+**[Try the live demo](https://paperlens-ai-rushik.vercel.app)** (no account needed)
+
 **Current stage:** all six features of version 1 are built: accounts, adding papers (a PDF or an arXiv link), reading and notes, AI explanations of technical terms, chat with sources, and summaries. All four features of version 2 are built too: the equation explorer, the figure and table explorer, paper discovery and paper comparison. Of version 3, the concept graph, the learning memory and Research-to-Code are built.
 
 ## How it fits together

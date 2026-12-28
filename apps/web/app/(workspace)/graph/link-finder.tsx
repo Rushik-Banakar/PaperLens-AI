@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useSession } from "@/components/session";
 import { Button, ErrorNote } from "@/components/ui";
 import { findConceptLinks, type GraphPaper } from "@/lib/api";
+import { AI_REQUESTS_PER_DAY } from "@/lib/demo";
 
 type LinkFinderProps = { papers: GraphPaper[]; onFound: () => void };
 
@@ -55,7 +56,7 @@ export function LinkFinder({ papers, onFound }: LinkFinderProps) {
             Find more connections
           </h2>
           <p className="mt-1 text-small text-secondary">
-            The AI reads sentences of a paper that mention two concepts. This takes 1 of your 60 AI
+            The AI reads sentences of a paper that mention two concepts. This takes 1 of your {AI_REQUESTS_PER_DAY} AI
             requests per day.
           </p>
           {profile.external_ai_consent ? (

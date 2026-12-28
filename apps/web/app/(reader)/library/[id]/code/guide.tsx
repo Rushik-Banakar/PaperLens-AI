@@ -16,6 +16,7 @@ import { useSession } from "@/components/session";
 import { Button, ErrorNote } from "@/components/ui";
 import { type CodeGuidePart, type CodeStep, createNote, type Statement } from "@/lib/api";
 import { asFile, fileName, guideAsNote, STAGES } from "@/lib/code";
+import { AI_REQUESTS_PER_DAY } from "@/lib/demo";
 import { GoodToKnow } from "../read/good-to-know";
 import { Code, CodeButtons } from "./code-block";
 import type { Writing } from "./use-guide-writer";
@@ -70,7 +71,7 @@ export function Guide(props: GuideProps) {
             <Places paperId={paperId} statement={step} />
             <p className="my-4 text-secondary">
               An AI agent finds the passages about this step, plans the calculation, writes a PyTorch
-              example, checks it and corrects its mistakes. This uses 2 to 4 of your 60 AI requests
+              example, checks it and corrects its mistakes. This uses 2 to 4 of your {AI_REQUESTS_PER_DAY} AI requests
               per day.
             </p>
             <Button onClick={() => onWrite(false)} disabled={isBusy}>

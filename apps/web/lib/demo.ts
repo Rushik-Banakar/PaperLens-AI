@@ -1,6 +1,9 @@
 /** True for the public demo website. Set when the website is built. */
 export const DEMO = process.env.NEXT_PUBLIC_DEMO === "1";
 
+/** AI requests per person and day. The same numbers as in backend/app/ai/gateway.py. */
+export const AI_REQUESTS_PER_DAY = DEMO ? 12 : 60;
+
 /** Their license allows us to show them, if we name the authors, the source and our changes. */
 export const DEMO_PAPERS = [
   { title: "ReAct", authors: "Yao et al.", arxiv: "2210.03629" },
