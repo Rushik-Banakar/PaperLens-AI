@@ -1,56 +1,83 @@
 # PaperLens AI
 
-PaperLens AI helps you read AI research papers. It turns a PDF into a clean article, explains technical terms in the context of that paper, answers questions about it and summarizes it.
+[![Tests](https://github.com/Rushik-Banakar/PaperLens-AI/actions/workflows/tests.yml/badge.svg)](https://github.com/Rushik-Banakar/PaperLens-AI/actions/workflows/tests.yml)
 
-**[Try the live demo](https://paperlens-ai-rushik.vercel.app)** (no account needed)
+**Understand AI research papers, instead of just reading them.** PaperLens AI turns a PDF into a clean article, answers questions with links to the exact passage, and helps you build the method in PyTorch.
 
-**Current stage:** all six features of version 1 are built: accounts, adding papers (a PDF or an arXiv link), reading and notes, AI explanations of technical terms, chat with sources, and summaries. All four features of version 2 are built too: the equation explorer, the figure and table explorer, paper discovery and paper comparison. Of version 3, the concept graph, the learning memory and Research-to-Code are built.
+### [Try the live demo](https://paperlens-ai-rushik.vercel.app) (no account needed)
 
-## How it fits together
+![The reader with a paper on the left and an answer with sources on the right](docs/images/reader-chat.jpg)
 
-```text
-Browser -> Next.js (apps/web) -> FastAPI (backend) -> PostgreSQL + pgvector
-                                                           ^
-                                                           |
-                            parser (sealed) <- socket -> worker
+## What it does
+
+| | |
+|---|---|
+| **Chat with sources** | Answers link to the exact passages in the paper. Invented citations are removed. |
+| **Research-to-Code** | An agent plans a part of the method, writes PyTorch code, checks it and corrects its mistakes. |
+| **Compare papers** | Two to five papers side by side, also as a PDF. Results are only compared for the same dataset and metric. |
+| **Knowledge graph** | The concepts in your papers and what to learn first. |
+| **Explanations and summaries** | Technical terms, explained in the context of the paper and at your level. |
+| **Equations and figures** | A model that can see reads the picture. Our own code calculates the examples and checks the numbers. |
+| **Paper discovery** | Searches arXiv and OpenAlex, and orders the results with a small local model. |
+| **Notes and learning memory** | Optional, visible and deletable. |
+
+<table>
+<tr>
+<td width="33%"><img src="docs/images/research-to-code.jpg" alt="Research-to-Code: a roadmap and a step with sources"></td>
+<td width="33%"><img src="docs/images/compare.jpg" alt="Two papers compared side by side"></td>
+<td width="33%"><img src="docs/images/knowledge-graph.jpg" alt="Knowledge graph of the concepts in three papers"></td>
+</tr>
+<tr>
+<td align="center">Research-to-Code</td>
+<td align="center">Compare papers</td>
+<td align="center">Knowledge graph</td>
+</tr>
+</table>
+
+## How it is built
+
+```mermaid
+flowchart LR
+    B[Browser] --> W[Next.js]
+    W --> A[FastAPI]
+    A --> D[(PostgreSQL<br>pgvector)]
+    A --> G[Free models at Groq]
+    K[Worker] --> D
+    K --> P[PDF parser<br>no network, no passwords]
 ```
 
-The API saves an uploaded PDF in the database. The worker finds it there, lets the parser read it, and saves the article. A PDF from the internet can be malicious, so the parser has no network and no passwords.
+**Frontend:** Next.js, React, TypeScript, Tailwind CSS. **Backend:** Python, FastAPI, SQLAlchemy, PostgreSQL with pgvector. **AI:** LangGraph, local embedding and ranking models, free models at Groq. **Operation:** Docker, GitHub Actions, Vercel, Neon.
 
-The reader marks technical terms with a word list, without AI. When you ask for an explanation, the API sends the term and a few short passages to a free model at Groq, and saves the answer. This only happens after you allow it in Settings.
+The chat and the code agent are LangGraph graphs.
 
-For the chat, the worker cuts each paper into passages and turns them into vectors. A question then takes these steps (`backend/app/chat/flow.py`, built with LangGraph):
+**Chat:**
 
-```text
-search -> weak result? rephrase and search once more
-       -> "Paper + Sources"? also look in your library and on arXiv
-       -> write the answer, live -> keep only citations of passages that were really sent
+```mermaid
+flowchart LR
+    S[Search] --> E{Weak result?}
+    E -- yes, once --> R[Rephrase] --> S
+    E -- no --> X[Write the answer] --> C[Keep only real citations]
 ```
 
-The search uses two small models that run on your own CPU. Only the question, short parts of the conversation and the best passages go to Groq. arXiv only gets technical terms, never the question.
+**Research-to-Code:**
 
-The equation explorer sends the picture of an equation to a model that can see, because the text of a formula in a PDF is usually scrambled. For the worked example, the model only chooses small numbers and formulas. Our own calculator (`backend/app/equations/calculator.py`) computes the results. It knows a short list of operations and never runs the formulas as code.
-
-The figure explorer sends the picture of a figure or table together with the paragraphs that mention it. Our own code then compares the numbers in the answer with the text of the paper and marks the ones it cannot find there. If the model that can see is not available, a second model answers from the text only, and the page says so.
-
-Paper discovery searches arXiv and OpenAlex, which are free and need no key. It uses no AI service: a small model on this computer orders the results. The search words, or the title of a paper, are sent to these two services only when you ask for it.
-
-Paper comparison puts the summaries of two to five papers side by side and asks the AI what they have in common. Our own code drops statements that do not name a source in at least two papers. It also decides which results can be compared: only those with the same dataset and metric.
-
-The concept graph shows the concepts in your papers and what to understand first. The order comes from a hand-written list (`backend/app/graph/prerequisites.txt`), so it needs no AI. If you ask for more connections, the AI sorts real sentences of a paper that mention two concepts, and the page shows the sentence. You mark what you understand, and the learning path leaves it out.
-
-The learning memory is optional and off at first. It keeps only what you mark or write yourself: the concepts you know, and short notes such as "Use PyTorch examples". Concepts you understand are explained one level deeper. After 30 days the app asks if you still know them. You can see, change and delete all of it in Settings.
-
-Research-to-Code helps you build a paper yourself. The AI splits the method into steps. For each step, an agent (`backend/app/guides/flow.py`, built with LangGraph) writes an explanation, the tensor shapes and a PyTorch example:
-
-```text
-find passages -> plan -> a detail is missing? search again -> write the code, live
-              -> check -> mistakes? let the AI correct them, at most twice -> save
+```mermaid
+flowchart LR
+    F[Find passages] --> L[Plan] --> M{Detail missing?}
+    M -- yes --> U[Search for it] --> O[Write code]
+    M -- no --> O --> H{Mistakes?}
+    H -- yes, at most twice --> Y[Correct] --> H
+    H -- no --> Z[Save]
 ```
 
-The check (`backend/app/guides/checker.py`) reads the code but never runs it. It finds syntax errors, unknown names, forbidden functions and typical PyTorch mistakes, and removes links to passages that do not contain the numbers in that line. What it still finds at the end is shown on the page. Official code is only shown if its link is in the paper or on its arXiv page. The name of the repository is then sent to GitHub, to see if it exists.
+Some decisions behind it:
 
-Everything runs in Docker. Only the web page and the backend can be reached from your computer; the database stays private inside Docker.
+- **Code checks the AI.** Citations, numbers, calculations and the written Python are checked by normal code. Generated code is read, never run.
+- **PDFs are not trusted.** The parser runs in a container without network and passwords.
+- **Users are separated by the database.** PostgreSQL row-level security applies even if a query in the code forgets the owner.
+- **No costs.** Everything runs on free plans, with limits per user and a backup model.
+
+More: [how each part works](docs/HOW_IT_WORKS.md), [architecture](docs/SYSTEM_ARCHITECTURE.md), [decisions and their reasons](docs/DECISION_LOG.md).
 
 ## How good is the AI?
 
@@ -118,6 +145,8 @@ npm run typecheck
 ## Online demo
 
 The public demo runs on free servers. Visitors get a guest account with three ready papers for a day, and cannot add others, because reading a PDF needs more memory than a free server has. [How it is set up and protected](docs/DEPLOYMENT.md).
+
+The demo papers are [ReAct](https://arxiv.org/abs/2210.03629) (Yao et al.), [Self-RAG](https://arxiv.org/abs/2310.11511) (Asai et al.) and [Direct Preference Optimization](https://arxiv.org/abs/2305.18290) (Rafailov et al.), all under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). PaperLens AI changed their layout and added AI texts. The screenshots show parts of them.
 
 ## Folders
 

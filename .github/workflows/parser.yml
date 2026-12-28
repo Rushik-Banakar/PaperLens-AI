@@ -1,0 +1,22 @@
+name: PDF parser
+
+# Building the parser downloads large models, so this only runs when the parser changes.
+on:
+  push:
+    branches: [main]
+    paths: [parser/**, .github/workflows/parser.yml]
+  pull_request:
+    paths: [parser/**, .github/workflows/parser.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  parser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build -t paperlens-app-parser ./parser
+      - run: docker run --rm --network none paperlens-app-parser pytest -p no:cacheprovider
