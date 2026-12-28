@@ -48,12 +48,16 @@ class Model:
     can_see: bool = False
 
 
-# The second model is only used when the first one fails, and not for tasks with "best_only".
+# The others are only used when the ones before them fail, and not for tasks with "best_only".
+# Each has its own free quota.
 MODELS = (
     Model("qwen/qwen3.8-27b", can_see=True),
-    # Without "low", this model can use its whole answer budget on thinking (see POC-03).
+    # Without "low", these can use their whole answer budget on thinking (see POC-03).
+    Model("openai/gpt-oss-120b", {"reasoning_effort": "low"}),
     Model("openai/gpt-oss-20b", {"reasoning_effort": "low"}),
 )
+# When the whole service has problems, a third try would only use up time and the user's limit.
+MOST_FAILURES = 2
 
 # Groq answers with status 400 if the model's JSON is broken.
 BROKEN_JSON = ("http_400", "invalid_answer")
@@ -92,7 +96,7 @@ def ask(
     """Ask for a JSON answer. Returns the checked answer and the name of the model.
 
     "patience" is how many seconds to wait for the better model if its free quota is used up.
-    "best_only" is for tasks where the second model makes too many mistakes: rather no answer.
+    "best_only" is for tasks where the other models make too many mistakes: rather no answer.
     """
 
     def call(model: Model, usage: dict[str, int]) -> Answer:
@@ -134,7 +138,7 @@ def write(
 ) -> str:
     """Let a model write text, and pass on each piece at once. Returns the name of the model.
 
-    "on_text" returns False to stop early. The second model can only help out before the
+    "on_text" returns False to stop early. Another model can only help out before the
     first piece: after that, the user has already seen the beginning of an answer.
     "patience" and "best_only" are the same as in "ask".
     """
@@ -247,7 +251,10 @@ def _try_models(
     check_allowed(user_id)
     models = MODELS[:1] if best_only else MODELS
     is_patient = patience > 0
+    failures = 0
     for model in models:
+        if failures == MOST_FAILURES:
+            break
         for _ in range(3):  # Again only after waiting, or if a patient caller got broken JSON.
             wait = _paused_until.get(model.name, 0) - time.monotonic()
             if wait > 0:
@@ -276,6 +283,7 @@ def _try_models(
                 raise _unavailable(models)
             may_repeat = is_patient and model.can_see and outcome in BROKEN_JSON
             if outcome != "quota" and not may_repeat:
+                failures += 1
                 break
     raise _unavailable(models)
 

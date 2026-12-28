@@ -10,7 +10,7 @@ from helpers import FakeParser, add_paper, allow_ai, block
 from app.ai import gateway
 from app.papers import worker
 
-FIRST, SECOND = (model.name for model in gateway.MODELS)
+FIRST, SECOND, THIRD = (model.name for model in gateway.MODELS)
 PAPER = {
     "method": "structured",
     "blocks": [
@@ -235,22 +235,26 @@ def test_failures_are_not_saved(ada, paper_id, ai):
     failed = explain(ada, paper_id)
     assert (failed.status_code, failed.json()["code"]) == (503, "AI_UNAVAILABLE")
     assert failed.json()["retryable"] is True
+    # When the whole service has problems, the third model is not asked too.
+    assert ai.models == [FIRST, SECOND]
     assert explain(ada, paper_id).status_code == 200
 
 
 def test_a_used_up_model_is_left_alone(ada, paper_id, ai):
-    quota = [httpx2.Response(429, headers={"retry-after": str(s)}) for s in (300, 200)]
+    quota = [httpx2.Response(429, headers={"retry-after": str(s)}) for s in (300, 400, 200)]
     ai.replies = [quota[0]]
     explain(ada, paper_id)
     explain(ada, paper_id, term="softmax")
     assert ai.models == [FIRST, SECOND, SECOND]
 
     ai.replies = [quota[1]]
+    assert explain(ada, paper_id, term="fast").json()["model"] == THIRD
+    ai.replies = [quota[2]]
     failed = explain(ada, paper_id, term="overfitting")
     assert (failed.status_code, failed.json()["code"]) == (429, "AI_QUOTA_USED")
     assert 190 <= failed.json()["retry_after"] <= 200
     explain(ada, paper_id, term="overfitting")
-    assert len(ai.requests) == 4  # The last request did not reach the service.
+    assert len(ai.requests) == 6  # The last request did not reach the service.
 
 
 def test_there_is_a_daily_limit_per_user(ada, paper_id, ai, monkeypatch):

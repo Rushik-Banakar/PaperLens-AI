@@ -55,7 +55,7 @@ Some decisions behind it:
 - **Code checks the AI.** Citations, numbers, calculations and the written Python are checked by normal code. Generated code is read, never run.
 - **PDFs are not trusted.** The parser runs in a container without network and passwords.
 - **Users are separated by the database.** PostgreSQL row-level security applies even if a query in the code forgets the owner.
-- **No costs.** Everything runs on free plans, with limits per user and a backup model.
+- **No costs.** Everything runs on free plans, with limits per user and two backup models.
 
 More: [how each part works](docs/HOW_IT_WORKS.md), [architecture](docs/SYSTEM_ARCHITECTURE.md), [decisions and their reasons](docs/DECISION_LOG.md).
 

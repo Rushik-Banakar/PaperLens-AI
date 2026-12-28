@@ -23,7 +23,7 @@ The search uses two small models that run on your own CPU. Only the question, sh
 
 The equation explorer sends the picture of an equation to a model that can see, because the text of a formula in a PDF is usually scrambled. For the worked example, the model only chooses small numbers and formulas. Our own calculator (`backend/app/equations/calculator.py`) computes the results. It knows a short list of operations and never runs the formulas as code.
 
-The figure explorer sends the picture of a figure or table together with the paragraphs that mention it. Our own code then compares the numbers in the answer with the text of the paper and marks the ones it cannot find there. If the model that can see is not available, a second model answers from the text only, and the page says so.
+The figure explorer sends the picture of a figure or table together with the paragraphs that mention it. Our own code then compares the numbers in the answer with the text of the paper and marks the ones it cannot find there. If the model that can see is not available, another model answers from the text only, and the page says so.
 
 Paper discovery searches arXiv and OpenAlex, which are free and need no key. It uses no AI service: a small model on this computer orders the results. The search words, or the title of a paper, are sent to these two services only when you ask for it.
 

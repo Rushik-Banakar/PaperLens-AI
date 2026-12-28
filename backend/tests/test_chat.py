@@ -243,7 +243,8 @@ def test_when_the_ai_fails(ada, paper_id, ai):
     ai.replies = [httpx2.Response(500), ANSWER]
     assert turn_of(ask(ada, paper_id))["model"] == ai.models[1]
 
-    ai.replies = [httpx2.Response(429, headers={"retry-after": "300"}), httpx2.Response(500)]
+    used_up = httpx2.Response(429, headers={"retry-after": "300"})
+    ai.replies = [used_up, httpx2.Response(500), httpx2.Response(500)]
     failed = turn_of(ask(ada, paper_id))
     assert (failed["status"], failed["answer"]) == ("failed", "")
     assert failed["question"] == QUESTION

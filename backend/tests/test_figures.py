@@ -175,7 +175,7 @@ def test_a_long_wait_is_not_worth_it(ada, paper_id, ai, slept):
     assert analyze(ada, paper_id).json()["content"]["from_picture"] is False
     # The first model is still paused, so it is not even asked.
     assert analyze(ada, paper_id, TABLE_1).json()["content"]["from_picture"] is False
-    assert ai.models == [model.name for model in gateway.MODELS] + [gateway.MODELS[1].name]
+    assert ai.models == [gateway.MODELS[number].name for number in (0, 1, 1)]
     assert slept == []
 
 
