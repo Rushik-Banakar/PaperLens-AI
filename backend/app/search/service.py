@@ -12,7 +12,7 @@ from app.core.config import get_demo_settings
 from app.core.errors import AppError
 from app.infrastructure.database import owner_session
 from app.papers.models import Paper
-from app.search import indexer, local_models
+from app.search import indexer, local_models, overview
 from app.search.indexer import VERSION
 from app.search.models import StoredPassage
 
@@ -60,6 +60,16 @@ def search(user_id: UUID, paper_ids: list[UUID], question: str, limit: int) -> l
         rated = [Hit(**(vars(h) | {"score": s})) for h, s in zip(hits, scores, strict=True)]
         hits = sorted(rated, key=lambda hit: -hit.score)
     return add_tables(user_id, question, hits, limit)
+
+
+def search_paper(user_id: UUID, paper_id: UUID, question: str, limit: int) -> list[Hit]:
+    """Like "search", but a question about the whole paper gets its abstract and conclusion."""
+    start = []
+    if overview.is_broad(question):
+        start = overview.pick(load_passages(user_id, paper_id))
+    known = {hit.id for hit in start}
+    hits = search(user_id, [paper_id], question, limit - len(start))
+    return start + [hit for hit in hits if hit.id not in known]
 
 
 def add_tables(user_id: UUID, question: str, hits: list[Hit], limit: int) -> list[Hit]:

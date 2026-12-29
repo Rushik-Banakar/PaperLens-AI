@@ -66,7 +66,11 @@ class Context:
 def search(state: State, runtime: Runtime[Context]) -> State:
     runtime.stream_writer({"type": "stage", "stage": "searching"})
     context = runtime.context
-    found = search_service.search(context.user_id, [context.paper.id], state["query"], FROM_PAPER)
+    found = search_service.search_paper(
+        context.user_id, context.paper.id, state["query"], FROM_PAPER
+    )
+    if not state.get("hits"):
+        return {"hits": found}
     # After rephrasing, keep the best of both searches.
     best = {hit.id: hit for hit in state.get("hits", [])}
     for hit in found:

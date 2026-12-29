@@ -139,6 +139,38 @@ def test_a_weak_search_is_rephrased_once(ada, paper_id, ai):
     assert len(ai.requests) == 2
 
 
+def test_a_question_about_the_whole_paper_gets_the_abstract_and_conclusion(ada, ai):
+    allow_ai(ada)
+    appendix = [
+        part
+        for i in range(8)
+        for part in (
+            block("heading", f"Appendix {i}", level=1),
+            block(text=f"Main results of task {i}."),
+        )
+    ]
+    article = {
+        "method": "structured",
+        "blocks": [
+            block("heading", "Abstract", level=1),
+            block(text="We teach cats to read."),
+            *appendix,
+            block("heading", "7 Conclusion", level=1),
+            block(text="Cats can read well."),
+        ],
+    }
+    paper_id = make_ready(ada, article)
+    ask(ada, paper_id, "What are the main results?")
+    texts = [passage["text"] for passage in ai.sent()["passages"]]
+    assert texts[:2] == ["We teach cats to read.", "Cats can read well."]
+    assert len(texts) == 6
+    assert all(text.startswith("Main results") for text in texts[2:])
+
+    ask(ada, paper_id, "What is the result of task 3?")
+    texts = [passage["text"] for passage in ai.sent()["passages"]]
+    assert texts[0].startswith("Main results")  # Only the search decides.
+
+
 def test_a_question_that_the_paper_does_not_answer(ada, paper_id, ai):
     ai.default = "NOT_FOUND\nThe paper does not mention the price [C1]."
     events = events_of(ask(ada, paper_id))

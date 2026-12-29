@@ -29,6 +29,8 @@ search -> weak result? rephrase and search once more
        -> write the answer, live -> keep only citations of passages that were really sent
 ```
 
+A question about the whole paper, like "What are the main results?", always gets the abstract and the conclusion too.
+
 The search uses two small models that run on your own CPU. Only the question, short parts of the conversation and the best passages go to the AI provider. arXiv only gets technical terms, never the question.
 
 The equation explorer sends the picture of an equation to a model that can see, because the text of a formula in a PDF is usually scrambled. For the worked example, the model only chooses small numbers and formulas. Our own calculator (`backend/app/equations/calculator.py`) computes the results. It knows a short list of operations and never runs the formulas as code.
