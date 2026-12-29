@@ -21,7 +21,16 @@ import { PdfLink } from "@/components/pdf-link";
 import { useSession } from "@/components/session";
 import { Button, buttonClass, ErrorNote } from "@/components/ui";
 import { cancelPaper, getPaper, type Paper, type PaperStage, retryPaper } from "@/lib/api";
-import { describeSource, formatDate, formatSize, isBusy, isReadable, isWebVersion } from "@/lib/papers";
+import {
+  describeSource,
+  formatDate,
+  formatSize,
+  isBusy,
+  isJustAdded,
+  isReadable,
+  isWebVersion,
+  PREPARING_NOTE,
+} from "@/lib/papers";
 import { usePolled } from "@/lib/use-polled";
 
 export function PaperView({ id }: { id: string }) {
@@ -132,7 +141,7 @@ function Notice({ paper }: { paper: Paper }) {
     queued: "Your paper is waiting for its turn.",
     processing:
       "This usually takes a few minutes, and longer for the first paper. You can leave this page.",
-    ready: "The article is ready to read.",
+    ready: isJustAdded(paper) ? PREPARING_NOTE : "The article is ready to read.",
     partial: paper.problem,
     canceled: "Processing was canceled.",
   }[paper.status];

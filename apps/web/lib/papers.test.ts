@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { describeSource, findFileProblem, formatSize } from "./papers";
+import type { Paper } from "./api";
+import { describeSource, findFileProblem, formatSize, isJustAdded } from "./papers";
 
 test("explains why a file cannot be uploaded", () => {
   expect(findFileProblem({ name: "Paper.PDF", size: 1000 })).toBe("");
@@ -10,6 +11,14 @@ test("explains why a file cannot be uploaded", () => {
 
 test("shows sizes in a readable way", () => {
   expect([10, 300_000, 4_404_019].map(formatSize)).toEqual(["1 KB", "293 KB", "4.2 MB"]);
+});
+
+test("knows which papers may still be prepared for questions", () => {
+  const paper = { status: "ready", page_count: null, created_at: "2026-12-29T10:00:00Z" } as Paper;
+  const after = (minutes: number) => Date.parse(paper.created_at) + minutes * 60_000;
+  expect(isJustAdded(paper, after(1))).toBe(true);
+  expect(isJustAdded(paper, after(6))).toBe(false);
+  expect(isJustAdded({ ...paper, page_count: 12 }, after(1))).toBe(false); // Was a PDF.
 });
 
 test("describes where a paper came from", () => {

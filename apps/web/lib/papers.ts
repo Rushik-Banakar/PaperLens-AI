@@ -26,6 +26,17 @@ export function isWebVersion(paper: Paper): boolean {
   return paper.status === "ready" && paper.page_count === null;
 }
 
+/** Shown after adding a paper online. Measured there: 21 seconds, and 2.5 minutes for 75 pages. */
+export const PREPARING_NOTE =
+  "You can read it now. AI questions are ready in about half a minute, or a few minutes for a very long paper.";
+
+const PREPARING_MS = 5 * 60 * 1000;
+
+/** Whether the search for AI questions may still be prepared. */
+export function isJustAdded(paper: Paper, now = Date.now()): boolean {
+  return isWebVersion(paper) && now - Date.parse(paper.created_at) < PREPARING_MS;
+}
+
 /** The article if it can be read, or else the page that shows its processing. */
 export function paperLink(paper: Paper): string {
   return `/library/${paper.id}${isReadable(paper) ? "/read" : ""}`;

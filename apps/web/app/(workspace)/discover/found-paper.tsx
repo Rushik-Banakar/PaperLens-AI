@@ -8,6 +8,7 @@ import { Button, buttonClass, ErrorNote } from "@/components/ui";
 import { findArxivCopy, type FoundPaper, importPaper } from "@/lib/api";
 import { DEMO } from "@/lib/demo";
 import { describeAuthors, describeCitations, describeSources } from "@/lib/discovery";
+import { PREPARING_NOTE } from "@/lib/papers";
 
 const SMALL = "!px-3 !py-1.5 !text-label";
 
@@ -24,6 +25,7 @@ export function FoundPaperCard({ paper, onAdded, onRelated }: FoundPaperCardProp
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [isMissing, setIsMissing] = useState(false); // We looked, but arXiv does not have it.
+  const [isAdded, setIsAdded] = useState(false); // Just now.
   const { title, authors, year, venue, abstract, reason, arxiv_id, openalex_id, is_open, paper_id } = paper;
 
   async function add() {
@@ -33,6 +35,7 @@ export function FoundPaperCard({ paper, onAdded, onRelated }: FoundPaperCardProp
       const copy = arxiv_id ?? (await findArxivCopy(title, authors[0])).arxiv_id;
       if (!copy) return setIsMissing(true);
       const added = await importPaper(copy);
+      setIsAdded(!added.already_existed);
       onAdded(added.paper.id);
     } catch (error) {
       setProblem(explainError(error));
@@ -110,6 +113,11 @@ export function FoundPaperCard({ paper, onAdded, onRelated }: FoundPaperCardProp
           </Button>
         )}
       </div>
+      {DEMO && isAdded && (
+        <p role="status" className="rounded-md bg-highlight px-3 py-2 text-small">
+          Added to your library. {PREPARING_NOTE}
+        </p>
+      )}
       {isMissing && (
         <p role="status" className="rounded-md bg-highlight px-3 py-2 text-small">
           We did not find this paper on arXiv.{" "}
