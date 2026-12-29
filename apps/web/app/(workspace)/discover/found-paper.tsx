@@ -95,7 +95,6 @@ export function FoundPaperCard({ paper, onAdded, onRelated }: FoundPaperCardProp
             In your library
           </Link>
         ) : (
-          !DEMO &&
           (arxiv_id || authors.length > 0) &&
           !isMissing && (
             <Button className={SMALL} busy={busy} onClick={add}>
@@ -113,8 +112,10 @@ export function FoundPaperCard({ paper, onAdded, onRelated }: FoundPaperCardProp
       </div>
       {isMissing && (
         <p role="status" className="rounded-md bg-highlight px-3 py-2 text-small">
-          We did not find this paper on arXiv. If its original page offers a PDF, download it there
-          and upload it to your library.
+          We did not find this paper on arXiv.{" "}
+          {DEMO
+            ? "The online version can only add papers from there."
+            : "If its original page offers a PDF, download it there and upload it to your library."}
         </p>
       )}
     </li>

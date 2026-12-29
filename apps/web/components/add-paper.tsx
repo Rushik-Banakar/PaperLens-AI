@@ -12,12 +12,11 @@ import { Button, ErrorNote, Field } from "./ui";
 
 export function AddPaperButton() {
   const [open, setOpen] = useState(false);
-  if (DEMO) return null; // Its papers are fixed.
   return (
     <>
       <Button onClick={() => setOpen(true)}>
         <FileUp aria-hidden="true" className="size-4" strokeWidth={1.75} />
-        Upload Paper
+        {DEMO ? "Add Paper" : "Upload Paper"}
       </Button>
       {open && <AddPaperDialog onClose={() => setOpen(false)} />}
     </>
@@ -32,7 +31,7 @@ const SOURCES = [
 function AddPaperDialog({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const { explainError } = useSession();
-  const [source, setSource] = useState<"file" | "arxiv">("file");
+  const [source, setSource] = useState<"file" | "arxiv">(DEMO ? "arxiv" : "file");
   const [file, setFile] = useState<File | null>(null);
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
@@ -65,39 +64,45 @@ function AddPaperDialog({ onClose }: { onClose: () => void }) {
     <Modal title="Add a research paper" busy={busy} onClose={onClose}>
       <form onSubmit={submit}>
         <div className="flex flex-col gap-4 p-6">
-          <div
-            role="group"
-            aria-label="Where the paper comes from"
-            className="flex gap-1 rounded-md border border-line bg-background p-1"
-          >
-            {SOURCES.map(({ value, label, icon: Icon }) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={source === value}
-                disabled={busy}
-                onClick={() => {
-                  setSource(value);
-                  setProblem("");
-                }}
-                className={`flex flex-1 items-center justify-center gap-2 rounded border px-3 py-2 text-label ${
-                  source === value
-                    ? "border-line bg-surface"
-                    : "border-transparent text-secondary hover:text-ink"
-                }`}
-              >
-                <Icon aria-hidden="true" className="size-4" strokeWidth={1.75} />
-                {label}
-              </button>
-            ))}
-          </div>
+          {!DEMO && (
+            <div
+              role="group"
+              aria-label="Where the paper comes from"
+              className="flex gap-1 rounded-md border border-line bg-background p-1"
+            >
+              {SOURCES.map(({ value, label, icon: Icon }) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={source === value}
+                  disabled={busy}
+                  onClick={() => {
+                    setSource(value);
+                    setProblem("");
+                  }}
+                  className={`flex flex-1 items-center justify-center gap-2 rounded border px-3 py-2 text-label ${
+                    source === value
+                      ? "border-line bg-surface"
+                      : "border-transparent text-secondary hover:text-ink"
+                  }`}
+                >
+                  <Icon aria-hidden="true" className="size-4" strokeWidth={1.75} />
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
 
           {source === "arxiv" ? (
             <Field
               id="arxiv"
               label="arXiv link or ID"
               placeholder="https://arxiv.org/abs/1706.03762"
-              hint="Papers with up to 50 pages. PaperLens AI downloads the PDF for you."
+              hint={
+                DEMO
+                  ? "PaperLens AI reads arXiv's web version. Most papers of recent years have one."
+                  : "Papers with up to 50 pages. PaperLens AI downloads the PDF for you."
+              }
               value={link}
               onChange={(event) => setLink(event.target.value)}
               readOnly={busy}
@@ -132,7 +137,11 @@ function AddPaperDialog({ onClose }: { onClose: () => void }) {
             Cancel
           </Button>
           <Button type="submit" busy={busy} disabled={!ready}>
-            {busy && source === "arxiv" ? "Downloading" : "Upload and Process"}
+            {source === "file"
+              ? "Upload and Process"
+              : busy
+                ? "Getting it from arXiv"
+                : "Add to Library"}
           </Button>
         </footer>
       </form>

@@ -2,12 +2,21 @@
 
 import { Bookmark, ScanEye, Sigma } from "lucide-react";
 import Link from "next/link";
+import { Formula } from "@/components/math";
 import { PaperPicture } from "@/components/paper-picture";
 import { PdfLink } from "@/components/pdf-link";
 import { buttonClass } from "@/components/ui";
 import type { ArticleBlock, Note, TermMark } from "@/lib/api";
-import { groupLists, type Mark, markText, parseTable, type Place } from "@/lib/article";
-import { equationName } from "@/lib/equations";
+import {
+  groupLists,
+  type Mark,
+  markText,
+  NO_PAGE,
+  pageSuffix,
+  parseTable,
+  type Place,
+} from "@/lib/article";
+import { equationName, hasExactFormula } from "@/lib/equations";
 import { figureHash } from "@/lib/figures";
 
 export const blockId = (position: number) => `block-${position}`;
@@ -148,7 +157,7 @@ export function FrontMatter({ blocks, paperId }: { blocks: ArticleBlock[]; paper
   if (blocks.length === 0) return null;
   return (
     <details className="mt-4 text-small text-secondary">
-      <summary className="cursor-pointer hover:text-ink">Authors and notices from page 1</summary>
+      <summary className="cursor-pointer hover:text-ink">Authors and notices</summary>
       {blocks.map((block) =>
         block.picture ? (
           <Figure key={block.position} block={block} paperId={paperId} />
@@ -237,12 +246,12 @@ function Equation({ block, paperId, isOpen, onExplain }: EquationProps) {
           <Picture block={block} paperId={paperId} size={block.picture} />
         </div>
       ) : (
-        <p className="break-words font-mono text-small">{block.text}</p>
+        <EquationText block={block} />
       )}
       <figcaption className="mt-2 flex justify-end">
         <button
           type="button"
-          aria-label={`Explain ${equationName(block)} on page ${block.page}`}
+          aria-label={`Explain ${equationName(block)}${pageSuffix(block.page)}`}
           aria-pressed={isOpen}
           onClick={onExplain}
           className={buttonClass("quiet", "!gap-1.5 !px-2 !py-1 !text-label")}
@@ -252,6 +261,16 @@ function Equation({ block, paperId, isOpen, onExplain }: EquationProps) {
         </button>
       </figcaption>
     </figure>
+  );
+}
+
+/** For an equation without a picture. */
+export function EquationText({ block }: { block: ArticleBlock }) {
+  if (!hasExactFormula(block)) return <p className="break-words font-mono text-small">{block.text}</p>;
+  return (
+    <div className="overflow-x-auto overflow-y-hidden py-1">
+      <Formula latex={block.text} display />
+    </div>
   );
 }
 
@@ -279,8 +298,10 @@ function Figure({ block, paperId, hasExplorer = false }: FigureProps) {
         </div>
       ) : isTable ? (
         <TextTable rows={rows} />
-      ) : (
+      ) : block.text ? (
         <p className="break-words font-mono text-small">{block.text}</p>
+      ) : (
+        <p className="text-small text-secondary">This picture is only in the original PDF.</p>
       )}
       {(block.caption || block.kind !== "equation") && (
         <figcaption className="mt-4 text-small text-secondary">
@@ -291,7 +312,7 @@ function Figure({ block, paperId, hasExplorer = false }: FigureProps) {
               page={block.page}
               className="inline-flex items-center gap-1.5 hover:text-ink hover:underline"
             >
-              Page {block.page}
+              {block.page === NO_PAGE ? "Original PDF" : `Page ${block.page}`}
             </PdfLink>
             {hasExplorer && (block.picture || block.text) && (
               <Link
@@ -328,7 +349,7 @@ function Picture({ block, paperId, size }: PictureProps) {
     <PaperPicture
       paperId={paperId}
       position={block.position}
-      alt={block.caption || block.text || `Figure on page ${block.page}`}
+      alt={block.caption || block.text || `Figure${pageSuffix(block.page)}`}
       size={size}
       // On phones a table keeps its size and scrolls, because small numbers are unreadable.
       className={`mx-auto ${block.kind === "table" ? "max-w-none sm:max-w-full" : "max-w-full"}`}

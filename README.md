@@ -18,7 +18,7 @@
 | **Knowledge graph** | The concepts in your papers and what to learn first. |
 | **Explanations and summaries** | Technical terms, explained in the context of the paper and at your level. |
 | **Equations and figures** | A model that can see reads the picture. Our own code calculates the examples and checks the numbers. |
-| **Paper discovery** | Searches arXiv and OpenAlex, and orders the results with a small local model. |
+| **Paper discovery** | Searches arXiv and OpenAlex, and orders the results with a small local model. One click adds a paper to the library. |
 | **Notes and learning memory** | Optional, visible and deletable. |
 
 <table>
@@ -149,7 +149,7 @@ npm run typecheck
 
 ## Online demo
 
-The public demo runs on free servers. Visitors get a guest account with three ready papers for a day, and cannot add others, because reading a PDF needs more memory than a free server has. [How it is set up and protected](docs/DEPLOYMENT.md).
+The public demo runs on free servers. Visitors get a guest account with three ready papers for a day, and can add others from arXiv. Uploading a PDF only works in the version you run yourself, because reading one needs more memory than a free server has. Online, the app reads arXiv's web version of a paper instead. [How it is set up and protected](docs/DEPLOYMENT.md).
 
 The demo papers are [ReAct](https://arxiv.org/abs/2210.03629) (Yao et al.), [Self-RAG](https://arxiv.org/abs/2310.11511) (Asai et al.) and [Direct Preference Optimization](https://arxiv.org/abs/2305.18290) (Rafailov et al.), all under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). PaperLens AI changed their layout and added AI texts. The screenshots show parts of them.
 

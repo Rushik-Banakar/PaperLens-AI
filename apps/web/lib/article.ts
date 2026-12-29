@@ -2,6 +2,12 @@
 
 import type { ArticleBlock, Note, TermMark } from "./api";
 
+/** The page of everything in a paper that was read from arXiv's web version, not from a PDF. */
+export const NO_PAGE = 0;
+
+/** ", page 4", or nothing if there are no pages. */
+export const pageSuffix = (page: number) => (page === NO_PAGE ? "" : `, page ${page}`);
+
 /** Offsets count whole characters like the backend, so "𝑥" is one and not two. */
 export function countCharacters(text: string): number {
   return Array.from(text).length;

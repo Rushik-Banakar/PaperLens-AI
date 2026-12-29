@@ -12,6 +12,7 @@ import {
   type RepositoriesPart,
   type Repository,
 } from "@/lib/api";
+import { NO_PAGE } from "@/lib/article";
 import { describePlace } from "@/lib/chat";
 import { figureHash } from "@/lib/figures";
 
@@ -52,7 +53,8 @@ export function SidePanel({ paperId, guide, repositories, toProblem, onFound }: 
                   href={`/library/${paperId}/figures${figureHash(figure.position)}`}
                   className={LINK}
                 >
-                  {figure.label} · p. {figure.page}
+                  {figure.label}
+                  {figure.page !== NO_PAGE && ` · p. ${figure.page}`}
                   <ArrowUpRight aria-hidden="true" className="size-3.5" strokeWidth={1.75} />
                 </Link>
               </li>

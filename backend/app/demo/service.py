@@ -37,10 +37,14 @@ LIFETIME = timedelta(days=1)
 # A day, for one internet connection. A whole office can share one, so this only stops robots.
 STARTS_PER_CONNECTION = 30
 SIGN_UPS_PER_CONNECTION = 5
-# The free database has 500 MB, and one person needs about 2 MB. A new guest always gets in: when
-# it is full, the oldest guest makes room. Accounts stay until their owner deletes them.
-MAX_GUESTS = 70
-MAX_ACCOUNTS = 110
+# The free database has 500 MB. A new guest always gets in: when it is full, the oldest guest
+# makes room. Accounts stay until their owner deletes them. The rest is for papers that people add.
+MAX_GUESTS = 50
+MAX_ACCOUNTS = 60
+MB = 1_000_000
+DATABASE_SIZE = 480 * MB
+SIZE_PER_PERSON = 2.2 * MB
+SIZE_PER_PAPER = 4 * MB
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +57,7 @@ def start(visitor: str) -> tuple[ProfileResponse, SessionTokens]:
         "Too many demos were started from this internet connection today. "
         "Please try again tomorrow, or with another connection."
     )
-    count_attempt(_visitor_key("demo", visitor), STARTS_PER_CONNECTION, LIFETIME, message)
+    count_visitor("demo", visitor, STARTS_PER_CONNECTION, message)
     _delete_old_guests()
 
     guest = uuid4()
@@ -78,15 +82,11 @@ def start(visitor: str) -> tuple[ProfileResponse, SessionTokens]:
 
 
 def register(request: RegisterRequest, visitor: str) -> tuple[ProfileResponse, SessionTokens]:
-    """A real account online. It starts with the demo papers, because nobody can add others."""
+    """A real account online. It starts with the demo papers, so there is something to try."""
     message = "Too many accounts were made from this internet connection today."
-    count_attempt(_visitor_key("account", visitor), SIGN_UPS_PER_CONNECTION, LIFETIME, message)
+    count_visitor("account", visitor, SIGN_UPS_PER_CONNECTION, message)
     with anonymous_session() as db:
-        accounts = db.scalar(
-            select(func.count())
-            .select_from(User)
-            .where(User.email.notlike(GUEST_EMAIL.format("%")), User.id != DEMO_ID)
-        )
+        accounts, _ = _count_people(db)
     if accounts >= MAX_ACCOUNTS:
         raise AppError(
             503,
@@ -94,6 +94,41 @@ def register(request: RegisterRequest, visitor: str) -> tuple[ProfileResponse, S
             "The free server has no room for more accounts. You can still look around as a guest.",
         )
     return accounts_service.register(request, prepare=_copy_demo)
+
+
+def count_visitor(purpose: str, visitor: str, most: int, message: str) -> None:
+    """Raises an error if this connection did this too often today."""
+    count_attempt(_visitor_key(purpose, visitor), most, LIFETIME, message)
+
+
+def is_guest(db: Session, user_id: UUID) -> bool:
+    email = db.scalar(select(User.email).where(User.id == user_id))
+    return email is not None and email.endswith(GUEST_EMAIL.format(""))
+
+
+def check_room() -> None:
+    """Is there room for one more paper, and still for everybody who may come later?"""
+    _delete_old_guests()
+    with anonymous_session() as db:
+        used = db.scalar(select(func.pg_database_size(func.current_database())))
+        accounts, guests = _count_people(db)
+    people = max(0, MAX_ACCOUNTS - accounts) + max(0, MAX_GUESTS - guests)
+    if used + people * SIZE_PER_PERSON + SIZE_PER_PAPER > DATABASE_SIZE:
+        raise AppError(
+            503,
+            "NO_ROOM",
+            "The free server has no room for more papers right now. "
+            "Papers of guests are deleted after a day, so please try again tomorrow.",
+        )
+
+
+def _count_people(db: Session) -> tuple[int, int]:
+    """Accounts and guests, without the account that holds the demo papers."""
+    guest = User.email.like(GUEST_EMAIL.format("%"))
+    row = db.execute(
+        select(func.count().filter(~guest), func.count().filter(guest)).where(User.id != DEMO_ID)
+    ).one()
+    return row[0], row[1]
 
 
 def demo_pdf(content_hash: bytes) -> bytes | None:

@@ -7,6 +7,7 @@ import type {
   EquationExplanation,
   Numbers,
 } from "./api";
+import { NO_PAGE, pageSuffix } from "./article";
 import { plainText } from "./chat";
 
 export type TextPart = { isMath: boolean; text: string };
@@ -24,6 +25,9 @@ export function equationName(block: ArticleBlock): string {
   const number = /\((\d{1,3}[a-z]?|[A-Z]\.\d{1,3})\)\s*$/.exec(block.text)?.[1];
   return number ? `Equation (${number})` : "Equation";
 }
+
+/** Papers from a web page have the exact formula of the authors as text, and no picture of it. */
+export const hasExactFormula = (block: ArticleBlock) => block.page === NO_PAGE;
 
 /** Numbers as the user types them, always as a table. */
 export type Grid = string[][];
@@ -98,7 +102,7 @@ export function equationAsNote(
   const steps = derivation?.steps.map(({ latex, reason }) => `${plainFormula(latex)} (${plainText(reason)})`);
   const results = example?.steps.map(({ label, value }) => `${label}: ${formatRows(value).join(" ")}`);
   return [
-    `${equationName(block)}, page ${block.page} (AI explanation, ${model})`,
+    `${equationName(block)}${pageSuffix(block.page)} (AI explanation, ${model})`,
     explanation.latex && plainFormula(explanation.latex),
     plainText(explanation.summary),
     symbols.length > 0 && `Symbols\n${list(symbols)}`,

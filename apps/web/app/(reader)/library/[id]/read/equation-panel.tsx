@@ -28,8 +28,10 @@ import {
   getEquation,
   writeEquationPart,
 } from "@/lib/api";
+import { NO_PAGE } from "@/lib/article";
 import { describePlace } from "@/lib/chat";
-import { equationAsNote, equationName } from "@/lib/equations";
+import { equationAsNote, equationName, hasExactFormula } from "@/lib/equations";
+import { EquationText } from "./article-body";
 import { ExampleForm } from "./equation-example";
 
 type EquationPanelProps = {
@@ -201,7 +203,7 @@ export function EquationPanel(props: EquationPanelProps) {
               <Original paperId={paperId} block={block} />
               <figcaption className="mt-3 flex justify-between gap-4 border-t border-line pt-3 text-label text-secondary">
                 <span className="min-w-0 truncate">{section || "Text"}</span>
-                <span className="shrink-0">Page {block.page}</span>
+                {block.page !== NO_PAGE && <span className="shrink-0">Page {block.page}</span>}
               </figcaption>
             </figure>
           </Section>
@@ -216,6 +218,7 @@ export function EquationPanel(props: EquationPanelProps) {
             <>
               <Explained
                 content={explanation.content}
+                isExact={hasExactFormula(block)}
                 isSimple={isSimple}
                 onGoTo={onGoTo}
                 derivation={
@@ -324,35 +327,39 @@ export function EquationPanel(props: EquationPanelProps) {
 
 type ExplainedProps = {
   content: EquationExplanation;
+  /** Then the AI did not have to read a picture, so there is nothing to compare. */
+  isExact: boolean;
   isSimple: boolean;
   derivation: ReactNode;
   onGoTo: (position: number) => void;
 };
 
-function Explained({ content, isSimple, derivation, onGoTo }: ExplainedProps) {
+function Explained({ content, isExact, isSimple, derivation, onGoTo }: ExplainedProps) {
   const { latex, unreadable, from_picture, symbols, steps } = content;
   return (
     <>
-      <Section title="How the AI read it" badge="Written by AI">
-        {latex && (
-          <div className="overflow-x-auto overflow-y-hidden py-1">
-            <Formula latex={latex} display />
-          </div>
-        )}
-        <p className="mt-2 text-small text-secondary">
-          {latex
-            ? "Compare it with the original above. If they differ, do not trust the rest."
-            : "The AI could not read this equation. Use the original above."}
-          {!from_picture &&
-            " It could only use the text of the PDF, not the picture, so mistakes are more likely."}
-        </p>
-        {unreadable && (
-          <p className="mt-2 text-small">
-            <span className="font-medium">Not sure about: </span>
-            <MathText>{unreadable}</MathText>
+      {!isExact && (
+        <Section title="How the AI read it" badge="Written by AI">
+          {latex && (
+            <div className="overflow-x-auto overflow-y-hidden py-1">
+              <Formula latex={latex} display />
+            </div>
+          )}
+          <p className="mt-2 text-small text-secondary">
+            {latex
+              ? "Compare it with the original above. If they differ, do not trust the rest."
+              : "The AI could not read this equation. Use the original above."}
+            {!from_picture &&
+              " It could only use the text of the PDF, not the picture, so mistakes are more likely."}
           </p>
-        )}
-      </Section>
+          {unreadable && (
+            <p className="mt-2 text-small">
+              <span className="font-medium">Not sure about: </span>
+              <MathText>{unreadable}</MathText>
+            </p>
+          )}
+        </Section>
+      )}
 
       <Section title="What it calculates" badge="Written by AI">
         <p>
@@ -516,7 +523,7 @@ function PlaceLink(props: {
 
 function Original({ paperId, block }: { paperId: string; block: ArticleBlock }) {
   const { picture, position, text } = block;
-  if (!picture) return <p className="break-words font-mono text-small">{text}</p>;
+  if (!picture) return <EquationText block={block} />;
   return (
     <PaperPicture
       paperId={paperId}

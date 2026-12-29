@@ -6,10 +6,12 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import RedirectResponse
 
-from app.api.dependencies import SignedInUser, not_in_demo
+from app.api.dependencies import SignedInUser, find_visitor, not_in_demo
+from app.core.config import get_demo_settings
 from app.core.errors import AppError
-from app.papers import service
+from app.papers import service, web_import
 from app.papers.schemas import (
     AddedPaperResponse,
     ArticleResponse,
@@ -20,6 +22,7 @@ from app.papers.schemas import (
     ProgressRequest,
     Status,
 )
+from app.search import indexer
 
 router = APIRouter(prefix="/papers", tags=["papers"])
 
@@ -48,14 +51,24 @@ async def upload_paper(
     return AddedPaperResponse(paper=PaperResponse.from_paper(paper), already_existed=existed)
 
 
-@router.post(
-    "/import",
-    status_code=status.HTTP_202_ACCEPTED,
-    dependencies=[Depends(not_in_demo)],
-)
-def import_paper(user: SignedInUser, request: ImportRequest) -> AddedPaperResponse:
-    paper, existed = service.import_from_arxiv(user.id, request.arxiv)
+@router.post("/import", status_code=status.HTTP_202_ACCEPTED)
+def import_paper(
+    user: SignedInUser, request: ImportRequest, visitor: Annotated[str, Depends(find_visitor)]
+) -> AddedPaperResponse:
+    if get_demo_settings().demo_mode:
+        paper, existed = web_import.import_from_arxiv(user.id, request.arxiv, visitor)
+    else:
+        paper, existed = service.import_from_arxiv(user.id, request.arxiv)
     return AddedPaperResponse(paper=PaperResponse.from_paper(paper), already_existed=existed)
+
+
+@router.post("/{paper_id}/search-index", status_code=status.HTTP_204_NO_CONTENT)
+def prepare_search(user: SignedInUser, paper_id: UUID) -> None:
+    """The website asks for this after an import. Without it, the first question does it."""
+    if get_demo_settings().demo_mode:  # Elsewhere, the worker does it.
+        paper = service.get_paper(user.id, paper_id)
+        service.check_readable(paper)
+        indexer.index_paper(paper)
 
 
 @router.get("")
@@ -102,8 +115,11 @@ def save_progress(user: SignedInUser, paper_id: UUID, request: ProgressRequest) 
 @router.get("/{paper_id}/pdf", response_class=Response)
 def get_pdf(user: SignedInUser, paper_id: UUID) -> Response:
     paper = service.get_paper(user.id, paper_id)
+    pdf = service.get_pdf(user.id, paper_id)
+    if pdf is None:
+        return RedirectResponse(f"https://arxiv.org/pdf/{paper.arxiv_id}")
     return Response(
-        service.get_pdf(user.id, paper_id),
+        pdf,
         media_type="application/pdf",
         headers={
             "Content-Disposition": f"inline; filename*=UTF-8''{quote(paper.file_name, safe='')}",

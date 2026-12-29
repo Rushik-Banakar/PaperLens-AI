@@ -184,7 +184,7 @@ type NoteDetailsProps = {
 };
 
 function NoteDetails({ note, onChanged, onDeleted }: NoteDetailsProps) {
-  const place = [note.section, note.page !== null && `Page ${note.page}`].filter(Boolean).join(" · ");
+  const place = [note.section, note.page && `Page ${note.page}`].filter(Boolean).join(" · ");
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-small text-secondary">

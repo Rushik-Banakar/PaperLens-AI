@@ -1,11 +1,15 @@
 /** Rules for the figure explorer. No React here. */
 
 import type { Figure, FigureAnalysis, FigureQuestion } from "./api";
+import { NO_PAGE, pageSuffix } from "./article";
 import { plainText } from "./chat";
 
 /** "Figure 2, part 1", or "Table on page 4" if the paper gives it no number. */
 export function figureName({ label, part, kind, page }: Figure): string {
-  if (!label) return `${kind === "table" ? "Table" : "Figure"} on page ${page}`;
+  if (!label) {
+    const name = kind === "table" ? "Table" : "Figure";
+    return page === NO_PAGE ? name : `${name} on page ${page}`;
+  }
   return part ? `${label}, part ${part}` : label;
 }
 
@@ -41,7 +45,7 @@ export function figureAsNote(
   const { overview, purpose, how_to_read, parts, findings, from_picture } = analysis;
   const unsure = " (check this in the original)";
   return [
-    `${figureName(figure)}, page ${figure.page} (AI explanation, ${model})`,
+    `${figureName(figure)}${pageSuffix(figure.page)} (AI explanation, ${model})`,
     !from_picture && "The AI has not seen the picture, only its caption and the text.",
     figure.caption,
     [overview, purpose].filter(Boolean).join(" "),

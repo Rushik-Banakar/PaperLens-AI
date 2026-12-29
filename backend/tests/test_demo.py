@@ -148,10 +148,9 @@ def test_what_the_demo_does_not_offer(visit):
     paper_id = the_paper(guest)["id"]
     answers = [
         upload(guest),
-        guest.post("/api/v1/papers/import", json={"arxiv": "1706.03762"}),
         guest.post(f"/api/v1/papers/{paper_id}/retry"),
     ]
-    assert [answer.json()["code"] for answer in answers] == ["NOT_IN_DEMO"] * 3
+    assert [answer.json()["code"] for answer in answers] == ["NOT_IN_DEMO"] * 2
 
 
 ACCOUNT = {"email": "eve@example.com", "password": "correct horse battery", "display_name": "Eve"}

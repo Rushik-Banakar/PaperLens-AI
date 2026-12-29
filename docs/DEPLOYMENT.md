@@ -7,7 +7,7 @@ The online demo runs on two free plans, without payment details.
 | Website and backend | Vercel (Hobby, only for personal projects), as two projects | 2 GB memory, 1 processor, 4 hours of computing a month |
 | Database | Neon | 1 GB, sleeps after 5 minutes without visitors |
 
-Reading a new PDF needs up to 3 GB of memory, so the parser and the worker do not run online. The demo comes with three papers that were read before, and visitors cannot add others.
+Reading a new PDF needs up to 3 GB of memory, so the parser and the worker do not run online. The demo comes with three papers that were read before. Visitors can add others from arXiv: the backend then reads arXiv's web version of the paper, which needs little memory (`ADR-042`).
 
 ```text
 visitor -> website at Vercel -> backend at Vercel -> database at Neon
@@ -52,10 +52,10 @@ Then run the script of step 1 with `-OnlyPapers`. Only use papers whose license 
 ## How the demo is protected
 
 - **Every visitor gets an own guest account** with a copy of the papers. After a day it is deleted, as soon as somebody starts a new demo. The database lets nobody read the rows of others.
-- **Limits:** at most 70 guests at a time (the oldest one makes room for a new one, so nobody is refused) and 110 accounts, 30 guests and 5 new accounts per internet connection each day, 25 AI calls per person each day, and the free daily limits of Groq and Cloudflare for all together. Without payment details nothing can cost money: if a free limit is used up, the demo stops for a while.
+- **Limits:** at most 50 guests at a time (the oldest one makes room for a new one, so nobody is refused) and 60 accounts, 30 guests and 5 new accounts per internet connection each day, 25 AI calls per person each day, and the free daily limits of Groq and Cloudflare for all together. Without payment details nothing can cost money: if a free limit is used up, the demo stops for a while.
 - **`PROXY_SECRET`:** the backend only answers requests that came through the website. So the visitor's address, which the limits need, cannot be faked. The database only stores a keyed hash of it.
 - **Accounts:** anybody can create one and gets a copy of the demo papers. It stays until its owner deletes it. There is no email, so an address is not confirmed and a forgotten password cannot be reset.
-- Nobody can add papers.
+- **Papers:** nobody can upload a file. From arXiv, a guest can add 3 papers and an account 5, at most 20 a day for each internet connection. Adding stops when the free database is nearly full, so that there is always room for new visitors.
 
 ## Second AI provider (optional)
 

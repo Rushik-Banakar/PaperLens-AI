@@ -58,6 +58,10 @@ FROM_TEXT = """\
 are often wrong. Rebuild the equation with the help of the passages. Say in "unreadable" what
 you had to guess.
 """
+FROM_LATEX = """\
+"raw_text" is the exact equation in LaTeX, written by the authors. Copy it into "latex". Nothing
+is unreadable.
+"""
 
 DERIVE = (
     """\
@@ -185,5 +189,5 @@ class ExampleAnswer(Answer):
     steps: list[ExampleStepAnswer]
 
 
-def explain_instructions(reader: str, has_picture: bool) -> str:
-    return EXPLAIN.format(reader=reader, source=FROM_PICTURE if has_picture else FROM_TEXT)
+def explain_instructions(reader: str, source: str) -> str:
+    return EXPLAIN.format(reader=reader, source=source)

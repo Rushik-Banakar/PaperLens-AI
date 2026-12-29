@@ -22,10 +22,11 @@ from app.accounts.models import User
 from app.infrastructure.database import Base
 
 Timestamp = DateTime(timezone=True)
+NO_PAGE = 0  # The page of every block that comes from a web page, see web_import.py.
 
 
 class Paper(Base):
-    """One uploaded PDF. The row also tracks its processing, so there is no separate queue."""
+    """One paper. The row also tracks its processing, so there is no separate queue."""
 
     __tablename__ = "papers"
     __table_args__ = (
@@ -52,7 +53,7 @@ class Paper(Base):
     arxiv_id: Mapped[str | None] = mapped_column(Text)
     content_hash: Mapped[bytes] = mapped_column(LargeBinary)
     byte_count: Mapped[int]
-    page_count: Mapped[int | None]
+    page_count: Mapped[int | None]  # Empty before the check, and for a web page.
     created_at: Mapped[datetime] = mapped_column(Timestamp, server_default=func.now())
 
     status: Mapped[str] = mapped_column(Text, server_default="queued")

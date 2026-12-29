@@ -85,7 +85,8 @@ def get_paper(user_id: UUID, paper_id: UUID) -> Paper:
         return _find(db, user_id, paper_id)
 
 
-def get_pdf(user_id: UUID, paper_id: UUID) -> bytes:
+def get_pdf(user_id: UUID, paper_id: UUID) -> bytes | None:
+    """None if we never had the PDF, because the paper was read from a web page."""
     with owner_session(user_id) as db:
         paper = _find(db, user_id, paper_id)
         content = db.scalar(
@@ -95,7 +96,7 @@ def get_pdf(user_id: UUID, paper_id: UUID) -> bytes:
         )
     if content is None:  # The paper of a guest: its PDF is only in the demo account.
         content = demo.demo_pdf(paper.content_hash)
-    if content is None:
+    if content is None and not paper.arxiv_id:
         raise _not_found()
     return content
 
@@ -104,7 +105,7 @@ def get_article(user_id: UUID, paper_id: UUID) -> tuple[Paper, list]:
     """The paper, and its blocks in reading order with the size of each picture."""
     with owner_session(user_id) as db:
         paper = _find(db, user_id, paper_id)
-        _check_readable(paper)
+        check_readable(paper)
         blocks = db.execute(
             select(Block, BlockPicture.width, BlockPicture.height)
             .outerjoin(BlockPicture, BlockPicture.block_id == Block.id)
@@ -134,7 +135,7 @@ def get_picture(user_id: UUID, paper_id: UUID, position: int) -> bytes:
 def save_progress(user_id: UUID, paper_id: UUID, position: int, percent: int) -> None:
     with owner_session(user_id) as db:
         paper = _find(db, user_id, paper_id, lock=True)
-        _check_readable(paper)
+        check_readable(paper)
         paper.read_position, paper.read_percent = position, percent
         paper.last_read_at = func.now()
 
@@ -214,7 +215,7 @@ def _find(db: Session, user_id: UUID, paper_id: UUID, lock: bool = False) -> Pap
     return paper
 
 
-def _check_readable(paper: Paper) -> None:
+def check_readable(paper: Paper) -> None:
     if paper.status not in ("ready", "partial"):
         raise AppError(409, "NOT_READY", "This paper cannot be read yet.")
 

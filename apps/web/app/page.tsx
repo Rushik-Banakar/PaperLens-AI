@@ -11,7 +11,7 @@ const STEPS = [
   {
     title: "Open a paper",
     text: DEMO
-      ? "Three papers are ready to read. In the version you run yourself, you can also add a PDF or an arXiv link."
+      ? "Three papers are ready to read, and you can add others from arXiv. PaperLens turns them into a clean page."
       : "Add a PDF or paste an arXiv link. PaperLens turns it into a clean page with sections and figures.",
   },
   {

@@ -95,7 +95,7 @@ export function NotesPanel(props: NotesPanelProps) {
                   >
                     <span className="flex justify-between gap-2 text-label text-secondary">
                       {NOTE_LABELS[note.kind]}
-                      {note.page !== null && <span>Page {note.page}</span>}
+                      {!!note.page && <span>Page {note.page}</span>}
                     </span>
                     {note.quote && (
                       <span

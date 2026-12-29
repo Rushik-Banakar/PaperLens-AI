@@ -37,6 +37,7 @@ export const GUIDE: GuidePart[] = [
     steps: [
       "Describe a topic, for example “agents that use tools”.",
       "Read the short descriptions and open the ones you like.",
+      "Press Add to Library to read a paper here. It then also appears on your dashboard.",
       "Press Find related papers to go on from a good result.",
     ],
     goodFor: "You know the topic, but not which papers to read.",

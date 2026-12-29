@@ -21,7 +21,7 @@ import { PdfLink } from "@/components/pdf-link";
 import { useSession } from "@/components/session";
 import { Button, buttonClass, ErrorNote } from "@/components/ui";
 import { cancelPaper, getPaper, type Paper, type PaperStage, retryPaper } from "@/lib/api";
-import { describeSource, formatDate, formatSize, isBusy, isReadable } from "@/lib/papers";
+import { describeSource, formatDate, formatSize, isBusy, isReadable, isWebVersion } from "@/lib/papers";
 import { usePolled } from "@/lib/use-polled";
 
 export function PaperView({ id }: { id: string }) {
@@ -119,7 +119,7 @@ export function PaperView({ id }: { id: string }) {
               </span>
             </footer>
           </section>
-          {paper.status !== "canceled" && <Stages paper={paper} />}
+          {paper.status !== "canceled" && !isWebVersion(paper) && <Stages paper={paper} />}
         </>
       )}
     </div>

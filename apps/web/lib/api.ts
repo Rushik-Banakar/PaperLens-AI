@@ -1,6 +1,7 @@
 /** Calls from the browser to the PaperLens API. */
 
 import { EventReader } from "./chat";
+import { DEMO } from "./demo";
 
 export type Proficiency = "beginner" | "intermediate" | "advanced";
 
@@ -547,8 +548,14 @@ export function uploadPaper(file: File) {
   return sendSignedIn<AddedPaper>("POST", "/papers", file);
 }
 
-export function importPaper(arxiv: string) {
-  return sendSignedIn<AddedPaper>("POST", "/papers/import", { arxiv });
+export async function importPaper(arxiv: string) {
+  const added = await sendSignedIn<AddedPaper>("POST", "/papers/import", { arxiv });
+  if (DEMO && !added.already_existed) {
+    // Nobody has to wait for this: the paper can already be read. If it fails, the first
+    // question does it.
+    void sendSignedIn("POST", `/papers/${added.paper.id}/search-index`).catch(() => {});
+  }
+  return added;
 }
 
 type ListOptions = { search?: string; limit?: number; offset?: number };

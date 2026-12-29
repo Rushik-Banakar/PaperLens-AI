@@ -18,6 +18,7 @@ from app.core.errors import AppError
 MAX_BYTES = 25 * 1024 * 1024
 MAX_SECONDS = 45
 ALLOWED_HOSTS = {"arxiv.org", "www.arxiv.org", "export.arxiv.org"}
+WEB_VERSIONS = "https://arxiv.org/html/"
 
 # New IDs look like 1706.03762v7, old ones like cs/0112017 or math.GT/0309136.
 PAPER_ID = r"(?P<id>\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?/\d{7})(?P<version>v\d{1,3})?"
@@ -57,11 +58,35 @@ def read_arxiv_id(text: str) -> str:
 
 def download(arxiv_id: str) -> ArxivPaper:
     try:
-        with httpx2.Client(timeout=15, headers={"User-Agent": "PaperLensAI/0.1"}) as client:
+        with new_client() as client:
             pdf = _get(client, f"https://arxiv.org/pdf/{arxiv_id}")
     except httpx2.HTTPError:
         raise _unavailable() from None
-    return ArxivPaper(arxiv_id, pdf, *_get_details(arxiv_id))
+    return ArxivPaper(arxiv_id, pdf, *get_details(arxiv_id))
+
+
+def download_web_version(arxiv_id: str) -> bytes | None:
+    """The page that arXiv makes from the authors' LaTeX files. Many papers have none."""
+    try:
+        with new_client() as client:
+            return _get(client, f"{WEB_VERSIONS}{arxiv_id}")
+    except httpx2.HTTPError:
+        raise _unavailable() from None
+    except AppError as error:
+        if error.code == "ARXIV_NOT_FOUND":
+            return None
+        raise
+
+
+def download_picture(client: httpx2.Client, arxiv_id: str, address: str) -> bytes | None:
+    """A picture from a web version. The address comes from the page, so it is checked."""
+    try:
+        url = urljoin(f"{WEB_VERSIONS}{arxiv_id}", address)
+        if not url.startswith(WEB_VERSIONS):
+            return None
+        return _get(client, url)
+    except (httpx2.HTTPError, httpx2.InvalidURL, ValueError, AppError):
+        return None
 
 
 def search(terms: list[str], limit: int) -> list[Abstract]:
@@ -91,7 +116,7 @@ def fetch_feed(query: dict[str, str | int], timeout: float = 8) -> ElementTree.E
         wait = _next_query - time.monotonic()
         if wait > 0:
             time.sleep(wait)
-        with httpx2.Client(timeout=timeout, headers={"User-Agent": "PaperLensAI/0.1"}) as client:
+        with new_client(timeout) as client:
             feed = _get(client, f"https://export.arxiv.org/api/query?{urlencode(query)}")
         return ElementTree.fromstring(feed)
     except (httpx2.HTTPError, ElementTree.ParseError):
@@ -99,6 +124,10 @@ def fetch_feed(query: dict[str, str | int], timeout: float = 8) -> ElementTree.E
     finally:
         _next_query = time.monotonic() + PAUSE
         _query_lock.release()
+
+
+def new_client(timeout: float = 15) -> httpx2.Client:
+    return httpx2.Client(timeout=timeout, headers={"User-Agent": "PaperLensAI/0.1"})
 
 
 def _get(client: httpx2.Client, url: str) -> bytes:
@@ -127,7 +156,7 @@ def _get(client: httpx2.Client, url: str) -> bytes:
     raise _unavailable()
 
 
-def _get_details(arxiv_id: str) -> tuple[str | None, list[str]]:
+def get_details(arxiv_id: str) -> tuple[str | None, list[str]]:
     """The title and authors are nice to have, so a problem here does not stop the import."""
     try:
         entry = fetch_feed({"id_list": arxiv_id}, timeout=15).find(f"{ATOM}entry")

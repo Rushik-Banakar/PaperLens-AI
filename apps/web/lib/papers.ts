@@ -21,6 +21,11 @@ export function isReadable(paper: Paper): boolean {
   return paper.status === "ready" || paper.status === "partial";
 }
 
+/** Read from arXiv's web page and not from a PDF, so it has no pages. */
+export function isWebVersion(paper: Paper): boolean {
+  return paper.status === "ready" && paper.page_count === null;
+}
+
 /** The article if it can be read, or else the page that shows its processing. */
 export function paperLink(paper: Paper): string {
   return `/library/${paper.id}${isReadable(paper) ? "/read" : ""}`;

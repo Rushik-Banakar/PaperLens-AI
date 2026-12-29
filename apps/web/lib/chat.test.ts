@@ -72,6 +72,7 @@ test("describes a place shortly", () => {
   expect(describePlace({ section: "Abstract", page: null })).toBe("Abstract");
   expect(describePlace({ section: "A Survey of Things", page: 2 })).toBe("A Survey of Things · p. 2");
   expect(describePlace({ section: "", page: 2 })).toBe("Text · p. 2");
+  expect(describePlace({ section: "3 Method", page: 0 })).toBe("§3");
 });
 
 test("finds a source again after its block moved", () => {

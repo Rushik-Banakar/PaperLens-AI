@@ -87,12 +87,12 @@ export class EventReader<Event = ChatEvent> {
   }
 }
 
-/** "§3.2.1 · p. 4", or the name of a section without a number. */
+/** "§3.2.1 · p. 4", or the name of a section without a number. A web page has no page numbers. */
 export function describePlace(source: { section: string; page: number | null }): string {
   const number = /^([\dA-Z]+(?:\.\d+)*)\.?\s/.exec(source.section)?.[1];
   const isNumber = number !== undefined && /\d|^[A-Z]$/.test(number) && number !== "A";
   const name = isNumber ? `§${number}` : shorten(source.section, 28) || "Text";
-  return source.page === null ? name : `${name} · p. ${source.page}`;
+  return !source.page ? name : `${name} · p. ${source.page}`;
 }
 
 /** Where a source is now. The blocks can move when a paper is processed again. */

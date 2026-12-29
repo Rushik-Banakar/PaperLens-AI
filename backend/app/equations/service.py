@@ -28,8 +28,9 @@ from app.equations.schemas import (
     Symbol,
 )
 from app.infrastructure.database import owner_session
-from app.papers.models import Block, Paper
+from app.papers.models import NO_PAGE, Block, Paper
 from app.papers.service import get_article, get_picture
+from app.papers.web_version import latex_of
 from app.search.context import as_json, find_context, find_sections, place_of
 
 TIMEOUT = 30
@@ -99,22 +100,25 @@ def _explain(
     reader = READERS[get_level(user_id)]
     content = as_json(paper.title, passages, raw_text=equation.text[:2000])
 
-    def instructions(has_picture: bool) -> str:
-        return prompt.explain_instructions(reader, has_picture)
+    is_exact = equation.page == NO_PAGE
+    source = prompt.FROM_LATEX if is_exact else prompt.FROM_TEXT
 
     answer, model = gateway.ask(
         user_id,
         "equation",
-        instructions(False),
+        prompt.explain_instructions(reader, source),
         content,
         prompt.ExplanationAnswer,
         timeout=TIMEOUT,
         max_tokens=MAX_TOKENS,
-        picture=picture and gateway.Picture(picture, instructions(True), PATIENCE),
+        picture=picture
+        and gateway.Picture(
+            picture, prompt.explain_instructions(reader, prompt.FROM_PICTURE), PATIENCE
+        ),
     )
     explanation = Explanation(
-        latex=answer.latex,
-        unreadable=answer.unreadable,
+        latex=latex_of(equation.text) if is_exact else answer.latex,
+        unreadable="" if is_exact else answer.unreadable,
         from_picture=picture is not None and gateway.can_see(model),
         summary=answer.summary,
         simple=answer.simple,

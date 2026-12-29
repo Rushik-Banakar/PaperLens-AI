@@ -14,6 +14,7 @@ import {
   hideTerm,
   reportExplanation,
 } from "@/lib/api";
+import { pageSuffix } from "@/lib/article";
 import { findSaved, type Known, type Step, stepTo } from "@/lib/explanations";
 import { levelFor } from "@/lib/memory";
 import { PROFICIENCY_OPTIONS } from "@/lib/profile-options";
@@ -335,7 +336,8 @@ function Content({ explanation, steps, roleState, onAskRole, onGoTo, onOpen }: C
                 onClick={() => onGoTo(source.position)}
                 className="max-w-full truncate rounded bg-highlight px-2 py-1 text-ink hover:bg-line"
               >
-                {source.section || "Beginning"}, page {source.page}
+                {source.section || "Beginning"}
+                {pageSuffix(source.page)}
               </button>
             ))}
           </p>

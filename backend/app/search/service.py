@@ -8,10 +8,11 @@ from uuid import UUID
 from sqlalchemy import Text, cast, func, select
 from sqlalchemy.dialects.postgresql import TSQUERY
 
+from app.core.config import get_demo_settings
 from app.core.errors import AppError
 from app.infrastructure.database import owner_session
 from app.papers.models import Paper
-from app.search import local_models
+from app.search import indexer, local_models
 from app.search.indexer import VERSION
 from app.search.models import StoredPassage
 
@@ -37,6 +38,10 @@ class Hit:
 
 def check_indexed(paper: Paper) -> None:
     if paper.indexed_version == VERSION:
+        return
+    # Online, there is no worker that would do it.
+    if get_demo_settings().demo_mode and indexer.index_paper(paper):
+        paper.indexed_version = VERSION
         return
     if paper.index_attempts >= 3:
         raise AppError(

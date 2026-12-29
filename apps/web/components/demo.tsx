@@ -67,9 +67,9 @@ export function DemoNote({ isGuest }: { isGuest: boolean }) {
           to keep your notes. A new account starts fresh.
         </>
       ) : (
-        "This online version has three ready papers."
+        "This online version starts with three papers. You can add more from arXiv."
       )}{" "}
-      Adding your own PDFs works in the version you run yourself.
+      Uploading PDFs only works in the version you run yourself.
     </p>
   );
 }

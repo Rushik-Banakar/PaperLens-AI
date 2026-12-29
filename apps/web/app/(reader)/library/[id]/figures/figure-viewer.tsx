@@ -6,6 +6,7 @@ import { NORMAL_SIZE, PaperPicture } from "@/components/paper-picture";
 import { PdfLink } from "@/components/pdf-link";
 import { Button } from "@/components/ui";
 import type { Figure } from "@/lib/api";
+import { NO_PAGE } from "@/lib/article";
 import { captionText, figureName } from "@/lib/figures";
 
 const ZOOMS = [0.5, 0.75, 1, 1.5, 2, 3];
@@ -35,7 +36,7 @@ export function FigureViewer({ paperId, figure, isExpanded, onExpand }: FigureVi
           page={page}
           className="inline-flex items-center gap-1.5 text-small text-secondary hover:text-ink hover:underline"
         >
-          Page {page}
+          {page === NO_PAGE ? "Original PDF" : `Page ${page}`}
         </PdfLink>
         {picture && (
           <span className="ml-auto flex items-center gap-1">
